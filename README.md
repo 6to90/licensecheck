@@ -22,8 +22,9 @@ Exit code 1 if any strong-copyleft package is found, so you can use it in CI.
 
 ## Limits
 - Reads the `license` field of each package's `package.json` only — it does not read LICENSE files and is **not legal advice**.
-- Scans top-level and scoped packages in `node_modules` (not nested duplicates).
+- Scans nested `node_modules` and the pnpm store; unreadable `package.json` files are reported as unknown rather than skipped. Yarn PnP (no `node_modules`) is not supported.
+- Package fields are sanitized (control characters replaced) before printing.
 - Parentheses in SPDX expressions are stripped rather than fully parsed.
-- Source-available licenses (e.g. FSL, BUSL) are reported as "unknown" on purpose: read them yourself.
+- `UNLICENSED` (proprietary) and unrecognized identifiers are reported as unknown. Source-available licenses (e.g. FSL, BUSL) are reported as "unknown" on purpose: read them yourself.
 
 MIT

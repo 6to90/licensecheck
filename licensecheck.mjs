@@ -6,9 +6,11 @@ import { join } from "node:path";
 
 // risk: 0 permissive, 1 weak copyleft, 2 strong copyleft, 3 unknown
 const RULES = [
-  [/^(?:A?GPL|SSPL|OSL|EUPL|CC-BY-NC)/i, 2],
+  [/^UNLICENSED$/i, 3], // npm's "UNLICENSED" = proprietary, must not match the "UNLICENSE" (public domain) rule
+  [/^(?:A?GPL|SSPL|OSL|EUPL|CC-BY-NC)/i, 2], // copyleft stays prefix-matched on purpose: err on the side of flagging
   [/^(?:LGPL|MPL|EPL|CDDL|CC-BY-SA)/i, 1],
-  [/^(?:MIT|ISC|BSD|APACHE|0BSD|UNLICENSE|CC0|BLUEOAK|PYTHON|ZLIB|WTFPL|CC-BY-[34]|PSF|OFL)/i, 0],
+  // permissive must match the WHOLE id (plus optional version/variant suffix), never a bare prefix
+  [/^(?:MIT|ISC|BSD|APACHE|0BSD|UNLICENSE|CC0|BLUEOAK|PYTHON|ZLIB|WTFPL|CC-BY-[34]|PSF|OFL)(?:[-.+][\w.+-]*)?$/i, 0],
 ];
 export const riskOf = (id) => (RULES.find(([re]) => re.test(id.trim()))?.[1] ?? 3);
 
@@ -26,24 +28,43 @@ export function licenseOf(pkg) {
   return l?.type ?? "UNKNOWN";
 }
 
-function* packages(nm) {
+const clean = (v) => String(v).replace(/[\x00-\x1f\x7f-\x9f]/g, "?"); // package.json is untrusted: no terminal escapes
+
+// Recurse into nested node_modules and the pnpm store; realpath-dedupe so symlinks cannot loop.
+function* walk(nm, seen) {
+  let real;
+  try { real = realpathSync(nm); } catch { return; }
+  if (seen.has(real)) return;
+  seen.add(real);
   for (const name of readdirSync(nm)) {
+    if (name === ".bin" || name === ".cache") continue;
+    const dir = join(nm, name);
+    if (name === ".pnpm") { for (const s of readdirSync(dir)) yield* walk(join(dir, s, "node_modules"), seen); continue; }
     if (name.startsWith(".")) continue;
-    if (name.startsWith("@")) for (const sub of readdirSync(join(nm, name))) yield join(nm, name, sub);
-    else yield join(nm, name);
+    let dirs = [dir];
+    if (name.startsWith("@")) { try { dirs = readdirSync(dir).map((s) => join(dir, s)); } catch { dirs = []; } }
+    for (const d of dirs) {
+      if (existsSync(join(d, "package.json"))) yield d;
+      yield* walk(join(d, "node_modules"), seen);
+    }
   }
 }
 
 export function scan(root) {
   const nm = join(root, "node_modules");
   if (!existsSync(nm)) throw new Error(`no node_modules in ${root} (run npm install first)`);
-  const out = [];
-  for (const dir of packages(nm)) {
+  const out = [], done = new Set();
+  for (const dir of walk(nm, new Set())) {
+    const real = realpathSync(dir);
+    if (done.has(real)) continue;
+    done.add(real);
     try {
       const p = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
-      const license = licenseOf(p);
-      out.push({ name: p.name, version: p.version, license, risk: exprRisk(license) });
-    } catch { /* not a package dir (e.g. .bin entries, partial installs) */ }
+      const license = clean(licenseOf(p));
+      out.push({ name: clean(p.name), version: clean(p.version), license, risk: exprRisk(license) });
+    } catch { // unreadable package.json must not pass silently: surface as unknown
+      out.push({ name: clean(dir.slice(nm.length + 1)), version: "?", license: "UNPARSEABLE package.json", risk: 3 });
+    }
   }
   return out;
 }
