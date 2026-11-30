@@ -1,53 +1,142 @@
-# licensecheck
+<div align="center">
 
-**Is there a GPL package hiding in your `node_modules`?** Find out before you ship a product — in one command.
-*(한국어: node_modules 안의 GPL/AGPL 등 카피레프트·불명 라이선스를 찾아줍니다.)*
+**English** · [한국어](docs/readme/README_ko.md)
 
-![CI](https://github.com/6to90/licensecheck/actions/workflows/ci.yml/badge.svg) ![license](https://img.shields.io/badge/license-MIT-blue) ![deps](https://img.shields.io/badge/dependencies-0-brightgreen) ![node](https://img.shields.io/badge/node-%E2%89%A518-339933)
+# licensecheck: Audit node_modules Licenses
+
+### Find GPL, AGPL and unknown licenses hiding in your dependencies.
+
+**Know your dependencies' licenses before you ship a product.**
+
+[![CI](https://github.com/6to90/licensecheck/actions/workflows/ci.yml/badge.svg)](https://github.com/6to90/licensecheck/actions/workflows/ci.yml)
+[![GitHub stars](https://img.shields.io/github/stars/6to90/licensecheck?style=flat-square&logo=github)](https://github.com/6to90/licensecheck/stargazers)
+[![MIT license](https://img.shields.io/badge/license-MIT-f4c430?style=flat-square)](LICENSE)
+![dependencies: 0](https://img.shields.io/badge/dependencies-0-brightgreen?style=flat-square)
+![node 18+](https://img.shields.io/badge/node-%E2%89%A518-339933?style=flat-square)
+
+**[Source](https://github.com/6to90/licensecheck) · [Issues](https://github.com/6to90/licensecheck/issues) · [LLM Community](https://www.llm-community.com/board/showcase)**
+
+[Quick start](#quick-start) · [Real runs](#real-runs) · [How it works](#how-it-works) · [What it checks](#what-it-checks) · [FAQ](#faq) · [Documentation](#documentation)
+
+<code>npx github:6to90/licensecheck</code>
+
+</div>
+
+> [!IMPORTANT]
+> Get licensecheck only from [6to90/licensecheck](https://github.com/6to90/licensecheck). Run it with `npx github:6to90/licensecheck`; it has zero dependencies and does not install anything else. A similarly named package or a copied README does not make a download official.
+
+<div align="center">
+
+<br />
+
+<img src="docs/assets/demo.svg" alt="licensecheck terminal output from a real run" width="900" />
+
+<br /><br />
+
+</div>
+
+---
+
+One transitive GPL or AGPL package can change what you are allowed to do with your own code. licensecheck reads every package in `node_modules`, including nested copies and the pnpm store, and sorts them into permissive, weak copyleft, strong copyleft and unknown.
+
+It is not legal advice. It tells you which packages to read first.
+
+## Quick start
+
+Needs [Node.js 18+](https://nodejs.org/). Nothing to install: `npx` fetches it from GitHub and runs it.
 
 ```bash
-npm install && npx github:6to90/licensecheck
+npm install                                    # licensecheck reads node_modules
+npx github:6to90/licensecheck                  # classify every dependency
+npx github:6to90/licensecheck --fail-on=weak   # strict policy for CI
 ```
 
-Real output from a Next.js app (1,197 packages including nested ones):
-
-```
-1197 packages: 1188 permissive, 7 weak copyleft, 0 STRONG COPYLEFT, 2 unknown
-  [unknown] @sentry/cli@2.58.6  FSL-1.1-MIT
-  [unknown] @sentry/cli-darwin@2.58.6  FSL-1.1-MIT
-  [weak copyleft] @img/sharp-libvips-darwin-arm64@1.3.4  LGPL-3.0-or-later
-  [weak copyleft] axe-core@4.12.1  MPL-2.0
-  [weak copyleft] elkjs@0.11.1  EPL-2.0
-  [weak copyleft] lightningcss@1.32.0  MPL-2.0
-  [weak copyleft] lightningcss-darwin-arm64@1.32.0  MPL-2.0
-  [weak copyleft] lightningcss@1.33.0  MPL-2.0
-```
-
-## Use in CI
+### Enforce a license policy in CI
 
 ```yaml
 - run: npm ci
 - run: npx github:6to90/licensecheck --fail-on=weak   # strong | weak | unknown
 ```
 
-## How it classifies
+## Real runs
 
-| Class | Examples | Meaning for a closed-source product |
-|---|---|---|
-| permissive | MIT, ISC, BSD, Apache-2.0, OFL | generally fine, keep the notices |
-| weak copyleft | LGPL, MPL, EPL | usually fine if you don't modify the library |
-| **strong copyleft** | GPL, AGPL, SSPL | can force you to open your own code — read it |
-| unknown | UNLICENSED, FSL, missing, unparseable | read it yourself |
+<table>
+<tbody>
+<tr>
+<td>
+<h3>Run on a real Next.js app</h3>
+<p>1,197 packages including nested ones: 1,188 permissive, 7 weak copyleft, 0 strong copyleft, 2 source-available (FSL) to read yourself.</p>
+</td>
+</tr>
+<tr>
+<td>
+<h3>SPDX expressions</h3>
+<p>`MIT OR GPL-3.0` counts as permissive (you choose); `MIT AND GPL-3.0` counts as strong copyleft (both apply).</p>
+</td>
+</tr>
+<tr>
+<td>
+<h3>Never skips quietly</h3>
+<p>A broken `package.json` is reported as unknown instead of being skipped.</p>
+</td>
+</tr>
+</tbody>
+</table>
 
-SPDX expressions are understood: `MIT OR GPL-3.0` is permissive (you choose), `MIT AND GPL-3.0` is strong copyleft (both apply). Nested `node_modules` and the pnpm store are scanned; a broken `package.json` is reported as unknown, never skipped. Package text is sanitized before printing.
+## How it works
 
-## Exit codes
+licensecheck walks `node_modules` recursively (deduplicating symlinks by real path), reads the `license` field of each `package.json`, and classifies it. `UNLICENSED` (proprietary) and unrecognized identifiers are reported as unknown.
+
+## What it checks
+
+- **permissive**: MIT, ISC, BSD, Apache-2.0, OFL. Generally fine, keep the notices.
+- **weak copyleft**: LGPL, MPL, EPL. Usually fine if you do not modify the library.
+- **strong copyleft**: GPL, AGPL, SSPL. Can force you to open your own code, so read it.
+- **unknown**: `UNLICENSED`, FSL, missing or unparseable. Read it yourself.
+
+### Exit codes
 
 `0` ok · `1` policy violated (`--fail-on`, default `strong`) · `2` error.
 
-## Limits
+### Limits
 
-Reads each package's `license` field only — not LICENSE files — and is **not legal advice**. Yarn PnP (no `node_modules`) is unsupported. Parentheses in SPDX expressions are flattened, not fully parsed.
+Reads the `license` field only (not LICENSE files); parentheses in SPDX expressions are flattened.
+
+## FAQ
+
+<details>
+<summary><strong>Is this legal advice?</strong></summary>
+
+No. It reads the `license` field of each package and tells you where to look. Ask a lawyer for decisions.
+
+</details>
+
+<details>
+<summary><strong>Does it support Yarn PnP?</strong></summary>
+
+No, there is no `node_modules` to read. Use npm, pnpm or Yarn with `nodeLinker: node-modules`.
+
+</details>
+
+<details>
+<summary><strong>Why is a font license "permissive"?</strong></summary>
+
+OFL (SIL Open Font License) is treated as permissive. Fonts are rarely the problem.
+
+</details>
+
+## Documentation
+
+- [Source](licensecheck.mjs): a single file, no build step.
+- [Tests](licensecheck.test.mjs): `npm test` (Node 18, 20 and 22 in CI).
+- [CI workflow](.github/workflows/ci.yml)
+- [Security policy](SECURITY.md)
+
+## Community & Support
+
+- **Bugs, false positives, ideas**: [Open a GitHub issue](https://github.com/6to90/licensecheck/issues)
+- **Discussion**: the project posts on [LLM Community](https://www.llm-community.com/board/showcase)
+- **Star the repo if it saved you a deploy.**
 
 ## More pre-launch checks
 
@@ -56,6 +145,19 @@ Reads each package's `license` field only — not LICENSE files — and is **not
 | [launchcheck](https://github.com/6to90/launchcheck) | missing security headers, SEO tags, expiring TLS, broken links |
 | [secretscan](https://github.com/6to90/secretscan) | API keys and private keys about to be committed |
 | [envcheck](https://github.com/6to90/envcheck) | env vars your code needs that `.env.example` forgot |
-| [licensecheck](https://github.com/6to90/licensecheck) | GPL/AGPL and unknown licenses hiding in `node_modules` |
 
-Zero dependencies, MIT, one command each. Issues and PRs welcome — see the repo issues for ideas.
+## Contributing
+
+Found a false positive or a missing pattern? [Open an issue](https://github.com/6to90/licensecheck/issues) with the smallest example you can share, or [send a pull request](https://github.com/6to90/licensecheck/pulls).
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the dev setup. Tests run with `npm test`.
+
+## Disclaimer
+
+Use licensecheck only on projects and sites you own or are authorized to examine. Results are heuristic; they are not a security audit or legal advice and come with no warranty.
+
+## License
+
+[MIT](LICENSE)
+
+licensecheck has zero dependencies, so there is no third-party code to attribute.
