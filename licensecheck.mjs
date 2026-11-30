@@ -70,8 +70,18 @@ export function scan(root) {
 }
 
 const LABEL = ["permissive", "weak copyleft", "STRONG COPYLEFT", "unknown"];
+const HELP = `licensecheck [dir] [--json] [--fail-on=strong|weak|unknown]
+  Lists dependency licenses found in node_modules and flags copyleft / unknown ones.
+  --fail-on=strong   exit 1 on strong copyleft: GPL, AGPL, SSPL (default)
+  --fail-on=weak     also exit 1 on weak copyleft: LGPL, MPL, EPL
+  --fail-on=unknown  also exit 1 on unknown / unparseable licenses
+Exit: 0 ok, 1 policy violated, 2 error.`;
+const THRESHOLD = { strong: (r) => r === 2, weak: (r) => r === 1 || r === 2, unknown: (r) => r >= 1 };
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) { // realpath: npx runs us via a symlink
   const args = process.argv.slice(2);
+  if (args.includes("--help") || args.includes("-h")) { console.log(HELP); process.exit(0); }
+  const policy = args.find((a) => a.startsWith("--fail-on="))?.split("=")[1] ?? "strong";
+  if (!THRESHOLD[policy]) { console.error(`unknown --fail-on value "${policy}"\n${HELP}`); process.exit(2); }
   try {
     const pkgs = scan(args.find((a) => !a.startsWith("--")) ?? ".");
     if (args.includes("--json")) console.log(JSON.stringify(pkgs, null, 2));
@@ -82,6 +92,6 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
       for (const p of pkgs.filter((x) => x.risk >= 1).sort((a, b) => b.risk - a.risk))
         console.log(`  [${LABEL[p.risk]}] ${p.name}@${p.version}  ${p.license}`);
     }
-    process.exit(pkgs.some((p) => p.risk === 2) ? 1 : 0);
-  } catch (e) { console.error(e.message); process.exit(2); }
+    process.exit(pkgs.some((p) => THRESHOLD[policy](p.risk)) ? 1 : 0);
+  } catch (e) { console.error(clean(e.message)); process.exit(2); }
 }
