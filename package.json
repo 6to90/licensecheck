@@ -1,0 +1,33 @@
+{
+  "description": "List dependency licenses in node_modules and flag copyleft/unknown. Zero dependencies.",
+  "name": "licensecheck",
+  "version": "0.1.0",
+  "type": "module",
+  "bin": {
+    "licensecheck": "licensecheck.mjs"
+  },
+  "files": [
+    "licensecheck.mjs"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/6to90/licensecheck.git"
+  },
+  "bugs": {
+    "url": "https://github.com/6to90/licensecheck/issues"
+  },
+  "homepage": "https://github.com/6to90/licensecheck#readme",
+  "scripts": {
+    "test": "node licensecheck.test.mjs"
+  },
+  "license": "MIT",
+  "keywords": [
+    "license",
+    "compliance",
+    "npm",
+    "cli"
+  ]
+}
