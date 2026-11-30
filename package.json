@@ -1,7 +1,7 @@
 {
   "description": "List dependency licenses in node_modules and flag copyleft/unknown. Zero dependencies.",
   "name": "licensecheck",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "bin": {
     "licensecheck": "licensecheck.mjs"
