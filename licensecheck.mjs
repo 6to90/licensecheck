@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const VERSION = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8")).version;
@@ -101,18 +101,42 @@ function* walk(nodeModules, seen) {
   }
 }
 
-export function scan(root) {
+// Search from the installed package up to this project, never a parent project.
+// A nested copy wins over a hoisted one. Follow real paths for pnpm's store.
+function enqueueDependencies(dirs, root, from, pkg) {
+  const boundary = join(root, sep);
+  for (const name of Object.keys(pkg.dependencies ?? {})) {
+    if (!/^(?:@[\w~-][\w.~-]*\/)?[\w~-][\w.~-]*$/.test(name)) continue;
+    for (let dir = from; dir === root || dir.startsWith(boundary); dir = dirname(dir)) {
+      const candidate = join(dir, "node_modules", name);
+      if (existsSync(join(candidate, "package.json"))) {
+        dirs.add(candidate);
+        break;
+      }
+      if (dir === root) break;
+    }
+  }
+}
+
+export function scan(root, { production = false } = {}) {
+  if (production) root = realpathSync(root);
   const nodeModules = join(root, "node_modules");
   if (!existsSync(nodeModules)) throw new Error(`no node_modules in ${root} (run npm install first)`);
   const results = [];
   const done = new Set();
-  for (const dir of walk(nodeModules, new Set())) {
+  const dirs = production ? new Set() : walk(nodeModules, new Set());
+  if (production) {
+    const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+    enqueueDependencies(dirs, root, root, pkg);
+  }
+  for (const dir of dirs) {
     const relative = dir.slice(nodeModules.length + 1);
     try {
       const real = realpathSync(dir);
       if (done.has(real)) continue;
       done.add(real);
       const pkg = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
+      if (production) enqueueDependencies(dirs, root, real, pkg);
       const license = clean(licenseOf(pkg));
       results.push({ name: clean(pkg.name ?? relative), version: clean(pkg.version ?? "?"), license, risk: exprRisk(license) });
     } catch {
@@ -122,8 +146,9 @@ export function scan(root) {
   return results;
 }
 
-const HELP = `licensecheck [dir] [--json] [--fail-on=strong|weak|unknown]
+const HELP = `licensecheck [dir] [--production] [--json] [--fail-on=strong|weak|unknown]
   Lists dependency licenses found in node_modules and flags copyleft / unknown ones.
+  --production       only installed packages reachable through dependencies
   --fail-on=strong   exit 1 on strong copyleft: GPL, AGPL, SSPL (default)
   --fail-on=weak     also exit 1 on weak copyleft: LGPL, MPL, EPL
   --fail-on=unknown  also exit 1 on unknown / unparseable licenses
@@ -147,7 +172,7 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
     process.exit(2);
   }
   try {
-    const packages = scan(args.find((a) => !a.startsWith("--")) ?? ".");
+    const packages = scan(args.find((a) => !a.startsWith("--")) ?? ".", { production: args.includes("--production") });
     if (args.includes("--json")) {
       console.log(JSON.stringify(packages, null, 2));
     } else {
