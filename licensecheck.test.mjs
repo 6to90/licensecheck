@@ -66,6 +66,48 @@ assert.equal(cli(root, "--json").status, 1);
 assert.equal(cli(join(root, "missing")).status, 2);
 assert.equal(cli("--fail-on=bogus").status, 2);
 
+assert.equal(cli(root, "--production").status, 2); // no root package.json
+const manifest = (dependencies) => writeFileSync(join(root, "package.json"),
+  JSON.stringify({ dependencies, devDependencies: { "@s/b": "*", shared: "*" } }));
+manifest({});
+assert.deepEqual(JSON.parse(cli(root, "--production", "--json").stdout), []);
+add("app", { name: "app", license: "MIT", dependencies: { shared: "*", child: "*" } });
+add("shared", { name: "shared", license: "ISC", dependencies: { app: "*" } });
+add("child", { name: "child", version: "2", license: "GPL-3.0" });
+add("app/node_modules/child", { name: "child", version: "1", license: "MIT" });
+manifest({ app: "*" });
+const prod = cli("--production", root, "--json");
+assert.equal(prod.status, 0, prod.stderr);
+assert.deepEqual(JSON.parse(prod.stdout).map((p) => p.name).sort(), ["app", "child", "shared"]);
+assert.equal(JSON.parse(prod.stdout).find((p) => p.name === "child").version, "1");
+assert.equal(cli(root).status, 1); // the full scan still sees dev and unused packages
+manifest({ "@s/b": "*" });
+assert.equal(cli(root, "--production").status, 1);
+manifest({ broken: "*" });
+assert.equal(cli(root, "--production", "--fail-on=unknown").status, 1);
+add(".pnpm/linked/node_modules/linked", { name: "linked", dependencies: { sibling: "*" }, license: "MIT" });
+add(".pnpm/linked/node_modules/sibling", { name: "sibling", license: "ISC" });
+symlinkSync(join(root, "node_modules/.pnpm/linked/node_modules/linked"), join(root, "node_modules/linked"), "junction");
+manifest({ linked: "*" });
+assert.deepEqual(scan(root, { production: true }).map((p) => p.name).sort(), ["linked", "sibling"]);
+
+// Follow a linked project and its own hoisted dependencies, but stop at its root.
+const outside = mkdtempSync(join(tmpdir(), "lc-outside-"));
+const external = join(outside, "library");
+const writePkg = (dir, name, license, dependencies = {}) => {
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, "package.json"), JSON.stringify({ name, license, dependencies }));
+};
+writePkg(external, "library", "MIT", { direct: "*", unrelated: "*" });
+writePkg(join(external, "node_modules/direct"), "direct", "ISC", { hoisted: "*" });
+writePkg(join(external, "node_modules/hoisted"), "hoisted", "GPL-3.0");
+writePkg(join(outside, "node_modules/unrelated"), "unrelated", "MIT");
+symlinkSync(external, join(root, "node_modules/library"), "junction");
+manifest({ library: "*" });
+const linked = cli(root, "--production", "--json");
+assert.equal(linked.status, 1, linked.stderr);
+assert.deepEqual(JSON.parse(linked.stdout).map((p) => p.name).sort(), ["direct", "hoisted", "library"]);
+
 const permissive = mkdtempSync(join(tmpdir(), "lc-ok-"));
 mkdirSync(join(permissive, "node_modules", "m"), { recursive: true });
 writeFileSync(join(permissive, "node_modules", "m", "package.json"), JSON.stringify({ name: "m", version: "1.0.0", license: "MPL-2.0" }));

@@ -49,6 +49,7 @@ Needs [Node.js 18+](https://nodejs.org/). Nothing to install: `npx` fetches it f
 npm install                                    # licensecheck reads node_modules
 npx github:6to90/licensecheck                  # classify every dependency
 npx github:6to90/licensecheck --fail-on=weak   # strict policy for CI
+npx github:6to90/licensecheck --production     # 루트 package.json의 dependencies에서 시작해 설치된 하위 의존성까지 검사
 ```
 
 ### CI에서 라이선스 정책 강제하기
@@ -86,6 +87,8 @@ npx github:6to90/licensecheck --fail-on=weak   # strict policy for CI
 ## 동작 방식
 
 licensecheck는 `node_modules`를 재귀적으로 순회하며(심볼릭 링크는 실제 경로로 중복 제거) 각 `package.json`의 `license` 필드를 읽어 분류합니다. `UNLICENSED`(독점)와 인식하지 못한 식별자는 불명으로 보고합니다.
+
+`--production`은 루트 `package.json`에서 시작해 각 패키지의 `dependencies`만 따라갑니다. 개발 도구에서만 사용하는 패키지는 제외하고, 앱에서도 사용하는 패키지는 포함합니다. 이 옵션은 설치된 패키지만 검사하며 잠금 파일은 읽지 않습니다.
 
 ## 무엇을 점검하나요
 

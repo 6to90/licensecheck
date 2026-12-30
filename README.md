@@ -49,6 +49,7 @@ Needs [Node.js 18+](https://nodejs.org/). Nothing to install: `npx` fetches it f
 npm install                                    # licensecheck reads node_modules
 npx github:6to90/licensecheck                  # classify every dependency
 npx github:6to90/licensecheck --fail-on=weak   # strict policy for CI
+npx github:6to90/licensecheck --production     # follow installed dependencies from the root package.json
 ```
 
 ### Enforce a license policy in CI
@@ -86,6 +87,8 @@ npx github:6to90/licensecheck --fail-on=weak   # strict policy for CI
 ## How it works
 
 licensecheck walks `node_modules` recursively (deduplicating symlinks by real path), reads the `license` field of each `package.json`, and classifies it. `UNLICENSED` (proprietary) and unrecognized identifiers are reported as unknown.
+
+`--production` starts at the root `package.json` and follows only `dependencies` at each step. A package used only by development tools is left out; a package also used by the app stays in. This scans installed packages, not a lockfile.
 
 ## What it checks
 
