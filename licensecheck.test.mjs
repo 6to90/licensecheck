@@ -91,6 +91,23 @@ symlinkSync(join(root, "node_modules/.pnpm/linked/node_modules/linked"), join(ro
 manifest({ linked: "*" });
 assert.deepEqual(scan(root, { production: true }).map((p) => p.name).sort(), ["linked", "sibling"]);
 
+// Follow a linked project and its own hoisted dependencies, but stop at its root.
+const outside = mkdtempSync(join(tmpdir(), "lc-outside-"));
+const external = join(outside, "library");
+const writePkg = (dir, name, license, dependencies = {}) => {
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, "package.json"), JSON.stringify({ name, license, dependencies }));
+};
+writePkg(external, "library", "MIT", { direct: "*", unrelated: "*" });
+writePkg(join(external, "node_modules/direct"), "direct", "ISC", { hoisted: "*" });
+writePkg(join(external, "node_modules/hoisted"), "hoisted", "GPL-3.0");
+writePkg(join(outside, "node_modules/unrelated"), "unrelated", "MIT");
+symlinkSync(external, join(root, "node_modules/library"), "junction");
+manifest({ library: "*" });
+const linked = cli(root, "--production", "--json");
+assert.equal(linked.status, 1, linked.stderr);
+assert.deepEqual(JSON.parse(linked.stdout).map((p) => p.name).sort(), ["direct", "hoisted", "library"]);
+
 const permissive = mkdtempSync(join(tmpdir(), "lc-ok-"));
 mkdirSync(join(permissive, "node_modules", "m"), { recursive: true });
 writeFileSync(join(permissive, "node_modules", "m", "package.json"), JSON.stringify({ name: "m", version: "1.0.0", license: "MPL-2.0" }));

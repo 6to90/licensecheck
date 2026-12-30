@@ -104,16 +104,18 @@ function* walk(nodeModules, seen) {
 // Search from the installed package up to this project, never a parent project.
 // A nested copy wins over a hoisted one. Follow real paths for pnpm's store.
 function enqueueDependencies(dirs, root, from, pkg) {
-  const boundary = join(root, sep);
+  // An external link starts a new lookup tree. Descendants can still use
+  // dependencies hoisted to that package, but not its parent's packages.
+  const boundary = from === root || from.startsWith(join(root, sep)) ? root : from;
   for (const name of Object.keys(pkg.dependencies ?? {})) {
     if (!/^(?:@[\w~-][\w.~-]*\/)?[\w~-][\w.~-]*$/.test(name)) continue;
-    for (let dir = from; dir === root || dir.startsWith(boundary); dir = dirname(dir)) {
+    for (let dir = from; ; dir = dirname(dir)) {
       const candidate = join(dir, "node_modules", name);
       if (existsSync(join(candidate, "package.json"))) {
-        dirs.add(candidate);
+        dirs.set(candidate, { boundary, name });
         break;
       }
-      if (dir === root) break;
+      if (dir === boundary) break;
     }
   }
 }
@@ -124,19 +126,20 @@ export function scan(root, { production = false } = {}) {
   if (!existsSync(nodeModules)) throw new Error(`no node_modules in ${root} (run npm install first)`);
   const results = [];
   const done = new Set();
-  const dirs = production ? new Set() : walk(nodeModules, new Set());
+  const selected = production ? new Map() : null;
   if (production) {
     const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
-    enqueueDependencies(dirs, root, root, pkg);
+    enqueueDependencies(selected, root, root, pkg);
   }
-  for (const dir of dirs) {
-    const relative = dir.slice(nodeModules.length + 1);
+  for (const dir of selected ? selected.keys() : walk(nodeModules, new Set())) {
+    const entry = selected?.get(dir);
+    const relative = entry?.name ?? dir.slice(nodeModules.length + 1);
     try {
       const real = realpathSync(dir);
       if (done.has(real)) continue;
       done.add(real);
       const pkg = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
-      if (production) enqueueDependencies(dirs, root, real, pkg);
+      if (entry) enqueueDependencies(selected, entry.boundary, real, pkg);
       const license = clean(licenseOf(pkg));
       results.push({ name: clean(pkg.name ?? relative), version: clean(pkg.version ?? "?"), license, risk: exprRisk(license) });
     } catch {
