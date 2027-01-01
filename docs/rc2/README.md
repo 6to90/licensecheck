@@ -12,7 +12,7 @@ and [original verification record](../verification.md) remain available.
 |---|---|
 |Public projects|[Method, caveats and reproduction](method.md) and [41 release rows](corpus.md). 314 installed instances agreed with npm's inventory. 33 exact upstream ID matches, six unresolved and two requiring review.|
 |Manager faults|[Results](managers.tsv) include nine rejected scans and three terminating cycles on npm, pnpm and Yarn Classic.|
-|Performance|[Both batches, medians, MAD and peak RSS](performance.md). Synthetic fixtures only.|
+|Performance|[Three batches, medians, MAD and peak RSS](performance.md). Synthetic fixtures only.|
 |Agent workflow|[Local installation and client transport](clients.md). Cursor runtime and paid services unverified.|
 |Distribution|Run npm test for a script-free offline tarball install, zero-child dependency tree and command checks. [Skill ZIP checks](../agents.md) run separately.|
 |Operating systems|[First seven-job run](https://github.com/6to90/licensecheck/actions/runs/53147135297) and [skill contract run](https://github.com/6to90/licensecheck/actions/runs/53148175285) passed. The matrix covers Ubuntu Node 18/20/22/24/26 and Windows and macOS Node 24. [Engine run](https://github.com/6to90/licensecheck/actions/runs/53148329092) and [branch history](https://github.com/6to90/licensecheck/actions/workflows/ci.yml?query=branch%3Adev%2Flicensecheck-2-rc2) show per-commit results.|
@@ -68,3 +68,21 @@ No public rollout was attempted. Known limits include untrusted metadata,
 additional terms in bundled code, mutable filesystems, unsupported loaders
 and workspace layouts, and the inability to authenticate arbitrary supplied
 reports. See [security](../../SECURITY.md) and [scope](../architecture.md).
+
+## RC.2 follow-up
+
+The [original RC.2 run](https://github.com/6to90/licensecheck/actions/runs/53148559503)
+passed on all seven targets. An earlier [intermediate run](https://github.com/6to90/licensecheck/actions/runs/53147552077/attempts/1)
+lost its hosted macOS job before any test steps ran. The runner reported
+capacity constraints on arm64. We requested a retry. To cover another CPU
+architecture and reduce reliance on that queue, the matrix now uses the
+standard macOS 15 Intel runner with Node 24. Local repeats use Apple Silicon.
+See [the branch history](https://github.com/6to90/licensecheck/actions/workflows/ci.yml?query=branch%3Adev%2Flicensecheck-2-rc2)
+for the status of each independent run.
+
+The repeated local run matched all 41 upstream snapshots, the installed
+corpus table and all 15 manager observations. The pinned README command
+ran successfully on a fresh MIT fixture. The local client tests repeated the
+known violation in Claude Code and Codex. The isolated Cursor Agent stopped
+at authentication. The [second independent review](clients.md) documents
+the report comparison fixes and optimized-Python archive validation failure.

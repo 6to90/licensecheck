@@ -42,14 +42,13 @@ Yarn had no remaining copy and returned FAILED. All three cycle cases
 terminated with one package and at least one duplicate visit. These tests
 exercise installed layouts, not YAML workspace support or Yarn PnP.
 
-## Final repeat after the implicit lock identity fix
+## Second batch after the implicit lock identity fix
 
 The first batch above used 8c11620. A second independent batch used e79844a
 against the same RC.1 checkout, same machine, harness and fixtures. This workload
 has no lockfile, so it does not time lock parsing. All [second-batch samples](final-bench.jsonl)
 are retained, including the increased dispersion. Both batches together contain
-140 measured processes, with warm-ups excluded. Use the second batch when
-evaluating the final code alone.
+140 measured processes, with warm-ups excluded. The third batch below repeats the same engine.
 
 |Packages|RC.1 median ms|MAD ms|Peak KiB|RC.2 median ms|MAD ms|Peak KiB|
 |---:|---:|---:|---:|---:|---:|---:|
@@ -62,3 +61,22 @@ evaluating the final code alone.
 At 10,000 packages the second RC.2 median was 77.70 ms higher. The variability
 precludes attributing this difference to a specific code change. Across both
 batches the RC.2 peak was 103,072 KiB, about 100.7 MiB.
+
+## Independent rerun of the measurements
+
+The [third batch](recheck-bench.jsonl) reran the original RC.1 archive and
+the unchanged RC.2 CLI from 40261eb with the same harness and machine.
+The run added 70 measured child processes. Median, MAD and peak RSS were
+checked independently using Python statistics and the raw sample arrays.
+
+|Packages|RC.1 median ms|MAD ms|Peak KiB|RC.2 median ms|MAD ms|Peak KiB|
+|---:|---:|---:|---:|---:|---:|---:|
+|0|57.05|1.68|45696|55.67|0.87|45632|
+|100|67.39|0.50|50864|67.82|0.45|51184|
+|1000|131.31|0.86|59936|131.80|0.70|59536|
+|5000|511.50|53.70|79008|438.55|24.73|79280|
+|10000|767.93|1.93|102528|770.99|2.98|103072|
+
+The three 10,000-package RC.2 medians range from 770.99 to 939.62 ms.
+The host varied substantially across runs. No consistent speed improvement
+is demonstrated.
