@@ -38,3 +38,8 @@ the exact known paths, checks UTF-8, file equality, symlinks, duplicate entries,
 CRC, uncompressed size and the stricter 100-entry and 5 MB upload bounds.
 See [build commands](../agents.md). This is local validation. No seller
 registration, platform scan, upload, payment or publication was performed.
+
+A negative control at 40261eb found that Python optimization removed the
+validator's assertions and an empty ZIP incorrectly passed. The validator now
+refuses optimized execution. Ubuntu CI checks a real candidate archive and
+requires rejection of an incomplete ZIP under both normal and optimized Python.

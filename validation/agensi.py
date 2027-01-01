@@ -4,6 +4,9 @@ from stat import S_ISLNK
 from sys import argv
 from zipfile import ZipFile
 
+if not __debug__:
+    raise SystemExit("Run without Python optimization to enable ZIP validation")
+
 archive = Path(argv[1])
 base = "skills/licensecheck-audit/"
 expected = {"LICENSE", base + "SKILL.md", base + "scripts/compare.mjs"}

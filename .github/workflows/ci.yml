@@ -23,6 +23,18 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
       - run: npm test
+      - name: Verify Skill archive and reject incomplete uploads
+        if: runner.os == 'Linux' && matrix.node == 24
+        run: |
+          git archive --format=zip -o "$RUNNER_TEMP/skill.zip" HEAD LICENSE skills/licensecheck-audit
+          python3 validation/agensi.py "$RUNNER_TEMP/skill.zip"
+          git archive --format=zip -o "$RUNNER_TEMP/incomplete.zip" HEAD LICENSE
+          for mode in 0 1; do
+            if PYTHONOPTIMIZE=$mode python3 validation/agensi.py "$RUNNER_TEMP/incomplete.zip"; then
+              echo "Incomplete archive was accepted"
+              exit 1
+            fi
+          done
       - name: Verify installed Windows command shim
         if: runner.os == 'Windows'
         shell: pwsh

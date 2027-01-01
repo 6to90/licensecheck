@@ -61,3 +61,13 @@ They are excluded from the published CLI. Scanning itself is offline.
   for Markdown alongside the main MIT terms. Preserve and inspect those notices.
   LICENSECHECK does not interpret arbitrary embedded prose. A policy pass on
   the manifest alone cannot settle bundled attribution or distribution duties.
+
+## Live upstream verification
+
+Run `node validation/corpus/verify-upstream.mjs` from the checkout with an
+authenticated GitHub CLI. This opt-in check queries only the public repositories
+and fixed commits listed in upstream.json. It stops on the first request error,
+changed path, changed SPDX verdict or different decoded SHA-256. It never
+updates the frozen evidence. The 2027-01-01 repeat matched **41 of 41 stored
+observations**, including the six NOASSERTION verdicts. The regenerated
+installed-tree table also matched the committed table byte for byte.
