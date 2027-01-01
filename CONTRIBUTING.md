@@ -1,15 +1,24 @@
 # Contributing
 
-Thanks for helping! The whole tool is one file with no dependencies and no build step.
+Use a current Node.js release and npm on a POSIX host. The CLI targets Node 18+
+and has no build step or runtime dependencies. A checkout needs no npm install.
 
-```bash
-git clone https://github.com/6to90/licensecheck.git
-cd licensecheck
-npm test          # runs licensecheck.test.mjs with plain Node (18, 20 or 22)
+```sh
+npm test
 node licensecheck.mjs --help
+node tools/bench.mjs
 ```
 
-- Keep it dependency-free. If a change needs a package, open an issue first.
-- Add a test for every new rule, pattern or flag in `licensecheck.test.mjs`.
-- For a false positive or a missed pattern, the smallest example input that reproduces it is the most helpful thing you can share.
-- Make sure the CLI still works when run through a symlink (that is how `npx` runs it).
+The regression suite checks the legacy interface, parser, policy, filesystem,
+CLI, offline tarball install and skill contract. Benchmarks create and remove
+synthetic packages in a temporary directory. Compare on the same machine.
+
+- Reproduce a bug with the smallest sanitized fixture. Include expected and
+  actual status, exit code and affected version.
+- Add regression coverage to test/ and preserve the original assertions.
+  Keep generated input seeds and failure cases reproducible.
+- Check packaged files, help, examples and migration notes after CLI changes.
+  A schema break needs a new version. Keep runtime execution offline.
+- For SPDX updates follow [the refresh procedure](SPDX-DATA.md). Explain changes
+  in risk classification independently of upstream identifier changes.
+- Report security issues [privately](SECURITY.md).
