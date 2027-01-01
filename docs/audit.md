@@ -31,3 +31,17 @@ basic risk, grouping, symlink launch and flags but lacked these adversarial case
 package.json's one-file allowlist must follow module extraction. SECURITY and
 CONTRIBUTING described the old read scope and layout. The historical demo SVG
 shows old output. No changes needed to LICENSE or the node_modules ignore rule.
+
+## Adversarial review of 95707a9
+
+|Severity and location|Reproduction and impact|Expected and repair|Verification|
+|---|---|---|---|
+|P1 lib/policy.mjs 41|Allow MIT only, evaluate MIT+ or MIT WITH LLVM-exception. Base lookup granted both.|Require explicit grants for modified terms. Preserve inherited restrictions.|Exact grant regression in test/spdx.test.mjs.|
+|P1 lib/evidence.mjs 37 and lib/scan.mjs 80|Break package.json and supply a NOTICE SPDX tag for MIT. The scan failed closed but the summary counted a permissive package.|Keep unreadable manifests unknown. NOTICE alone cannot establish package terms.|Evidence and count regression in test/audit.test.mjs.|
+|P2 lib/scan.mjs 170|Scan npm's installed directory. Four missing workspaces produced identical errors at the root.|Retain safe pattern names as sources.|Retry the real scan and check the missing workspace fixture.|
+|P2 lib/scan.mjs 7 and lib/report.mjs 27|Inspection showed arbitrary token-like package names could flow into reports. No actual credential exposure was tested.|Mask common shapes and reject suspect identities.|Synthetic token test across four output modes.|
+
+The independent agent pass covered the skill only. It withheld approval for
+incomparable npm and pnpm reports and made no edits. Its feedback prompted
+checks for risk counts, license summaries and setting-specific diagnostics.
+The engine review was a self-review plus an independent parser differential test.

@@ -60,3 +60,12 @@ test("policy overrides, strict, exact exceptions and invalid config", () => {
   for (const bad of [{allow:[]}, {deny:["fake"]}, {warn:["MIT"],allow:["mit"]}, {unknown:"ignore"}, {strict:1},
     JSON.parse('{"__proto__":true}'), {exceptions:[{}]}, {allow:["MIT OR ISC"]}]) assert.throws(() => compile(bad));
 });
+
+test("explicit grants are exact, restrictions also cover modified terms", () => {
+  for (const term of ["MIT+", "MIT WITH LLVM-exception"]) {
+    const tree = parse(term);
+    assert.equal(compile({allow:["MIT"]}).decide("a","1",tree).status, "VIOLATION");
+    assert.equal(compile({deny:["MIT"]}).decide("a","1",tree).status, "VIOLATION");
+    assert.equal(compile({allow:[term]}).decide("a","1",tree).status, "PASS");
+  }
+});

@@ -171,3 +171,37 @@ test("large piped report is intact and sorted", t => {
   assert.equal(a.packages.length, 1000);
   assert.equal(a.packages.at(-1).name, "p999");
 });
+
+test("unreadable manifests and NOTICE-only evidence cannot inflate permissive counts", t => {
+  const { add, put, audit } = fixture(t);
+  put("package.json", {workspaces:["missing/*"]});
+  put("node_modules/a/package.json", "{");
+  put("node_modules/a/COPYING", "SPDX-License-Identifier: MIT");
+  add("b", undefined);
+  put("node_modules/b/NOTICE", "SPDX-License-Identifier: MIT");
+  const result = audit(2);
+  assert.deepEqual(result.summary.counts,[0,0,0,2]);
+  assert.equal(result.errors.at(-1).source,"missing/*");
+  assert.ok(result.packages.every(p => p.status === "INDETERMINATE" && p.evidence.length === 1));
+});
+
+test("credential-shaped metadata is suppressed across output formats", t => {
+  const { add, run } = fixture(t);
+  const sample = "npm_" + "A".repeat(36);
+  add(sample, "MIT", "1", "node_modules/" + sample);
+  for (const flag of ["--detail", "--markdown", "--json", "--ci"]) {
+    const r = run(flag);
+    assert.equal(r.status, 2);
+    assert.ok(!(r.stdout + r.stderr).includes(sample));
+  }
+});
+
+test("excess evidence and unsupported workspace breadth report incomplete scope", t => {
+  const { put, add, audit } = fixture(t);
+  put("package.json", {workspaces:Array(101).fill("packages/*")});
+  add("a","MIT");
+  for (let i = 0; i < 17; i++) put("node_modules/a/LICENSE-" + i, "terms");
+  const result = audit(2);
+  assert.equal(result.scanStatus, "PARTIAL");
+  assert.equal(result.errors.length, 2);
+});
