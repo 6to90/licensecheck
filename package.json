@@ -7,7 +7,9 @@
     "licensecheck": "licensecheck.mjs"
   },
   "files": [
-    "licensecheck.mjs"
+    "licensecheck.mjs",
+    "lib",
+    "SPDX-DATA.md"
   ],
   "engines": {
     "node": ">=18"
@@ -21,7 +23,7 @@
   },
   "homepage": "https://github.com/6to90/licensecheck#readme",
   "scripts": {
-    "test": "node licensecheck.test.mjs"
+    "test": "node licensecheck.test.mjs && node --test test/*.test.mjs"
   },
   "license": "MIT",
   "keywords": [

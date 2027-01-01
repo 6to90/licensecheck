@@ -7,60 +7,10 @@ const VERSION = JSON.parse(readFileSync(new URL("./package.json", import.meta.ur
 const LABEL = ["permissive", "weak copyleft", "STRONG COPYLEFT", "unknown"];
 const UNKNOWN = 3;
 
-const RULES = [
-  [/^UNLICENSED$/i, UNKNOWN],
-  [/^(?:A?GPL|SSPL|OSL|EUPL|CC-BY-NC)/i, 2],
-  [/^(?:LGPL|MPL|EPL|CDDL|CC-BY-SA)/i, 1],
-  [/^(?:MIT|ISC|BSD|APACHE|0BSD|UNLICENSE|CC0|BLUEOAK|PYTHON|ZLIB|WTFPL|CC-BY-[34]|PSF|OFL)(?:[-.+][\w.+-]*)?$/i, 0],
-];
+import { exprRisk } from "./lib/spdx.mjs";
+export { exprRisk, riskOf } from "./lib/spdx.mjs";
 
 const clean = (v) => String(v).replace(/[\x00-\x1f\x7f-\x9f]/g, "?");
-
-export const riskOf = (id) => RULES.find(([re]) => re.test(id.trim()))?.[1] ?? UNKNOWN;
-
-export function exprRisk(expr) {
-  const tokens = String(expr).match(/[()]|[^\s()]+/g) ?? [];
-  let pos = 0;
-  const is = (word) => tokens[pos]?.toUpperCase() === word;
-
-  function parseOr() {
-    let risk = parseAnd();
-    while (is("OR")) {
-      pos++;
-      risk = Math.min(risk, parseAnd());
-    }
-    return risk;
-  }
-
-  function parseAnd() {
-    let risk = parseAtom();
-    while (is("AND")) {
-      pos++;
-      risk = Math.max(risk, parseAtom());
-    }
-    return risk;
-  }
-
-  function parseAtom() {
-    const token = tokens[pos++];
-    if (token === undefined || token === ")") throw new Error("unexpected token");
-    if (token === "(") {
-      const risk = parseOr();
-      if (tokens[pos++] !== ")") throw new Error("unbalanced parentheses");
-      return risk;
-    }
-    const risk = riskOf(token.replace(/\+$/, ""));
-    if (is("WITH")) pos += 2;
-    return risk;
-  }
-
-  try {
-    const risk = parseOr();
-    return pos === tokens.length ? risk : UNKNOWN;
-  } catch {
-    return UNKNOWN;
-  }
-}
 
 export function licenseOf(pkg) {
   const l = pkg.license ?? pkg.licenses;
