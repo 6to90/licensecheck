@@ -1,116 +1,71 @@
 #!/usr/bin/env node
-import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
-import { join } from "node:path";
+import { realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { inspect, clean } from "./lib/scan.mjs";
+import { json, read } from "./lib/files.mjs";
+import { compile } from "./lib/policy.mjs";
+import { summarize, render, version } from "./lib/report.mjs";
 
-const VERSION = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8")).version;
-const LABEL = ["permissive", "weak copyleft", "STRONG COPYLEFT", "unknown"];
-const UNKNOWN = 3;
-
-import { exprRisk } from "./lib/spdx.mjs";
 export { exprRisk, riskOf } from "./lib/spdx.mjs";
+export { licenseOf } from "./lib/evidence.mjs";
+export { inspect, scan } from "./lib/scan.mjs";
 
-const clean = (v) => String(v).replace(/[\x00-\x1f\x7f-\x9f]/g, "?");
+const help = `licensecheck [dir] [options]
+Audit installed node_modules. Defaults to the current project.
+  --fail-on=strong|weak|unknown  Fail on strong (default), add weak, or both plus unknown
+  --strict                       Treat policy warnings as violations
+  --policy FILE                  Read an explicit JSON policy
+  --ci                           Use the complete JSON report by default
+  --report=json                  Versioned audit report
+  --json                         Legacy package array
+  --markdown                     Shareable audit report
+  --summary | --detail           Adjust text output
+  --no-color                     Plain output (default)
+  -h, --help                     Show usage
+  -v, --version                  Show version
+Exit 0 complete pass/warning, 1 known violation, 2 other incomplete scan or error.`;
 
-export function licenseOf(pkg) {
-  const l = pkg.license ?? pkg.licenses;
-  if (typeof l === "string") return l;
-  if (Array.isArray(l)) return l.map((x) => x.type ?? x).join(" OR ");
-  return l?.type ?? "UNKNOWN";
-}
-
-function* walk(nodeModules, seen) {
-  let real;
+function main(args) {
+  let options = { report: args.includes("--report=json") || args.includes("--ci") ? "json" : undefined };
+  let message = "invalid arguments (see --help)";
+  let report;
   try {
-    real = realpathSync(nodeModules);
+    const values = Object.create(null), positionals = [];
+    for (let i = 0; i < args.length; i++) {
+      let arg = args[i];
+      if (arg === "--") { positionals.push(...args.slice(i + 1)); break; }
+      if (!arg.startsWith("-")) { positionals.push(arg); continue; }
+      if (arg === "-h") arg = "--help";
+      if (arg === "-v") arg = "--version";
+      const match = /^--([a-z-]+)(?:=(.*))?$/.exec(arg);
+      if (!match || Object.hasOwn(values, match[1])) throw Error();
+      const [, key, inline] = match;
+      if (["fail-on", "policy", "report"].includes(key)) {
+        const value = inline ?? args[++i];
+        if (!value || (inline === undefined && value.startsWith("-"))) throw Error();
+        values[key] = value;
+      } else {
+        if (inline !== undefined || !["help","version","strict","ci","json","markdown","summary","detail","no-color"].includes(key)) throw Error();
+        values[key] = true;
+      }
+    }
+    if (positionals.length > 1 || (values.report && values.report !== "json") ||
+      [values.json, values.report, values.markdown].filter(Boolean).length > 1 ||
+      (values.summary && values.detail)) throw Error();
+    options = values;
+    if (values.help || values.version) return console.log(values.help ? help : version);
+    if (values.ci && !values.json && !values.markdown) options.report = "json";
+    message = "invalid policy, unreadable policy file or invalid --fail-on";
+    const config = values.policy === undefined ? {} : json(read(values.policy, 65536));
+    const engine = compile(config, values["fail-on"], values.strict);
+    message = "cannot scan project (check node_modules, permissions and installation layout)";
+    report = summarize(inspect(positionals[0] ?? ".", engine), engine.policy);
   } catch {
-    return;
+    report = summarize({ packages: [], scope: { mode: "installed", root: "." }, errors: [{ path: ".", reason: message }] }, null, true);
   }
-  if (seen.has(real)) return;
-  seen.add(real);
-  for (const name of readdirSync(nodeModules)) {
-    if (name === ".bin" || name === ".cache") continue;
-    const dir = join(nodeModules, name);
-    if (name === ".pnpm") {
-      for (const store of readdirSync(dir)) yield* walk(join(dir, store, "node_modules"), seen);
-      continue;
-    }
-    if (name.startsWith(".")) continue;
-    let packages = [dir];
-    if (name.startsWith("@")) {
-      try {
-        packages = readdirSync(dir).map((s) => join(dir, s));
-      } catch {
-        packages = [];
-      }
-    }
-    for (const p of packages) {
-      if (existsSync(join(p, "package.json"))) yield p;
-      yield* walk(join(p, "node_modules"), seen);
-    }
-  }
+  process.exitCode = report.summary.violations ? 1 : report.scanStatus === "COMPLETE" ? 0 : 2;
+  for (const error of report.errors) console.error(clean(JSON.stringify(error)));
+  if (!options.json || report.scanStatus !== "FAILED") console.log(render(report, options));
 }
 
-export function scan(root) {
-  const nodeModules = join(root, "node_modules");
-  if (!existsSync(nodeModules)) throw new Error(`no node_modules in ${root} (run npm install first)`);
-  const results = [];
-  const done = new Set();
-  for (const dir of walk(nodeModules, new Set())) {
-    const relative = dir.slice(nodeModules.length + 1);
-    try {
-      const real = realpathSync(dir);
-      if (done.has(real)) continue;
-      done.add(real);
-      const pkg = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
-      const license = clean(licenseOf(pkg));
-      results.push({ name: clean(pkg.name ?? relative), version: clean(pkg.version ?? "?"), license, risk: exprRisk(license) });
-    } catch {
-      results.push({ name: clean(relative), version: "?", license: "UNPARSEABLE package.json", risk: UNKNOWN });
-    }
-  }
-  return results;
-}
-
-const HELP = `licensecheck [dir] [--json] [--fail-on=strong|weak|unknown]
-  Lists dependency licenses found in node_modules and flags copyleft / unknown ones.
-  --fail-on=strong   exit 1 on strong copyleft: GPL, AGPL, SSPL (default)
-  --fail-on=weak     also exit 1 on weak copyleft: LGPL, MPL, EPL
-  --fail-on=unknown  also exit 1 on unknown / unparseable licenses
-Exit: 0 ok, 1 policy violated, 2 error.`;
-
-const FAILS = { strong: (risk) => risk === 2, weak: (risk) => risk === 1 || risk === 2, unknown: (risk) => risk >= 1 };
-
-if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const args = process.argv.slice(2);
-  if (args.includes("--help") || args.includes("-h")) {
-    console.log(HELP);
-    process.exit(0);
-  }
-  if (args.includes("--version") || args.includes("-v")) {
-    console.log(VERSION);
-    process.exit(0);
-  }
-  const policy = args.find((a) => a.startsWith("--fail-on="))?.split("=")[1] ?? "strong";
-  if (!FAILS[policy]) {
-    console.error(`unknown --fail-on value "${policy}"\n${HELP}`);
-    process.exit(2);
-  }
-  try {
-    const packages = scan(args.find((a) => !a.startsWith("--")) ?? ".");
-    if (args.includes("--json")) {
-      console.log(JSON.stringify(packages, null, 2));
-    } else {
-      const counts = [0, 0, 0, 0];
-      for (const p of packages) counts[p.risk]++;
-      console.log(`${packages.length} packages: ${LABEL.map((l, i) => `${counts[i]} ${l}`).join(", ")}`);
-      for (const p of packages.filter((x) => x.risk >= 1).sort((a, b) => b.risk - a.risk)) {
-        console.log(`  [${LABEL[p.risk]}] ${p.name}@${p.version}  ${p.license}`);
-      }
-    }
-    process.exit(packages.some((p) => FAILS[policy](p.risk)) ? 1 : 0);
-  } catch (e) {
-    console.error(clean(e.message));
-    process.exit(2);
-  }
-}
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) main(process.argv.slice(2));

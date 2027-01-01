@@ -1,0 +1,173 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { inspect } from "../lib/scan.mjs";
+
+const cli = fileURLToPath(new URL("../licensecheck.mjs", import.meta.url));
+function fixture(t) {
+  const parent = mkdtempSync(join(tmpdir(), "lc-audit-"));
+  t.after(() => rmSync(parent, { recursive: true }));
+  const root = join(parent, "app");
+  mkdirSync(join(root, "node_modules"), { recursive: true });
+  function put(path, data) {
+    const file = join(root, path);
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, typeof data === "string" || Buffer.isBuffer(data) ? data : JSON.stringify(data));
+    return file;
+  }
+  const add = (name, license, version = "1", path = "node_modules/" + name) =>
+    put(path + "/package.json", { name, license, version });
+  const link = (to, path) => symlinkSync(join(root, to), join(root, path));
+  const run = (...args) => spawnSync(process.execPath, [cli, root, ...args], { encoding: "utf8", timeout: 15000, maxBuffer: 8 * 1024 * 1024 });
+  function audit(status, ...args) {
+    const result = run("--ci", ...args);
+    assert.equal(result.status, status, result.stderr);
+    return JSON.parse(result.stdout);
+  }
+  return { root, put, add, link, run, audit };
+}
+
+test("deterministic reports, versioned policy contract and legacy JSON", t => {
+  const { add, put, run, audit } = fixture(t);
+  add("x", "GPL-3.0 AND LicenseRef-local");
+  add("y", "GPL-3.0 OR MIT");
+  const a = audit(1);
+  assert.deepEqual(a, audit(1));
+  assert.equal(a.schemaVersion, 1);
+  assert.equal(a.policyStatus, "VIOLATION");
+  assert.equal(a.scanStatus, "COMPLETE");
+  assert.deepEqual(a.summary.counts, [1,0,0,1]);
+  assert.equal(a.packages[1].status, "PASS");
+  assert.deepEqual(JSON.parse(run("--json").stdout), a.packages);
+  assert.deepEqual(JSON.parse(run("--report=json").stdout), a);
+  const file = put("policy.json", { exceptions: [{name:"x", license:"GPL-3.0 AND LicenseRef-local"}] });
+  const excepted = audit(0, "--policy", file);
+  assert.equal(excepted.packages[0].exception.name, "x");
+  assert.match(run("--policy", file, "--markdown").stdout, /Exception/);
+  assert.match(run("--detail", "--no-color").stdout, /Evidence/);
+  assert.doesNotMatch(run("--summary").stdout, /x@1/);
+});
+
+test("unclassified terms, missing data, deny list and strict", t => {
+  const { add, audit, put } = fixture(t);
+  for (const [i,id] of [undefined,"UNLICENSED","Proprietary","Custom","LicenseRef-test","FSL-1.1-MIT"].entries()) add("u"+i, id);
+  assert.equal(audit(0).policyStatus, "WARNING");
+  assert.equal(audit(1, "--strict").summary.violations, 6);
+  assert.equal(audit(1, "--fail-on=unknown").summary.violations, 6);
+  add("mit", "MIT");
+  const policy = put("rules", {deny:["MIT"]});
+  assert.equal(audit(1, "--policy="+policy).summary.violations, 1);
+});
+
+test("bad arguments, duplicate JSON keys and inherited keys fail closed", t => {
+  const { audit, put } = fixture(t);
+  for (const flag of ["--stirct","--fail-on=constructor","--fail-on=strong=bad","--fail-on=__proto__","--toString","--ci"])
+    assert.equal(audit(2, flag).scanStatus, "FAILED");
+  for (const raw of ['{"deny":["MIT"],"d\\u0065ny":["ISC"]}', '{"__proto__":{}}', '{"strict":1}', "bad", " ".repeat(65537)])
+    assert.equal(audit(2, "--policy", put("rules", raw)).policyStatus, "INDETERMINATE");
+});
+
+test("workspace, scoped, nested, pnpm, peer, duplicate links and cycles", t => {
+  const { put, add, link, audit } = fixture(t);
+  put("package.json", { workspaces:["packages/*"], dependencies:{a:"1"}, peerDependencies:{"@s/b":"*"}, devDependencies:{a:"1"}, optionalDependencies:{c:"1"} });
+  add("a","MIT");
+  add("@s/b","ISC");
+  add("c","MIT","1","node_modules/.pnpm/c@1/node_modules/c");
+  add("a","GPL-2.0","2","node_modules/a/node_modules/a");
+  add("a","MIT","1","packages/w/node_modules/a");
+  link("node_modules/.pnpm/c@1/node_modules/c", "node_modules/c");
+  link("node_modules/a", "node_modules/a/node_modules/loop");
+  const a = audit(1);
+  assert.equal(a.scanStatus, "COMPLETE");
+  assert.equal(a.scope.duplicates, 2);
+  assert.equal(a.summary.total, 5);
+  assert.deepEqual(a.packages.find(p => p.name === "@s/b").direct, ["peerDependencies"]);
+  assert.deepEqual(a.packages.find(p => p.name === "c").direct, ["optionalDependencies"]);
+  assert.deepEqual(a.packages.find(p => p.path === "node_modules/a").direct, ["dependencies","devDependencies"]);
+});
+
+test("license files, lock and legacy conflicts stay visible", t => {
+  const { put, add, audit } = fixture(t);
+  add("x", "MIT");
+  add("y", undefined);
+  put("node_modules/y/COPYING", "SPDX-License-Identifier: ISC");
+  put("node_modules/y/NOTICE", "mentions MIT in passing");
+  put("node_modules/x/LICENSE.md", "SPDX-License-Identifier: GPL-3.0");
+  put("package-lock.json", {lockfileVersion:3,packages:{"node_modules/x":{version:"1",license:"MIT"}}});
+  put("node_modules/z/package.json", {name:"z",version:"1",license:"ISC",licenses:[{type:"MIT"}]});
+  const a = audit(2);
+  assert.equal(a.scanStatus, "PARTIAL");
+  assert.equal(a.policyStatus, "INDETERMINATE");
+  assert.equal(a.errors.length, 2);
+  assert.equal(a.packages[0].evidence.length, 3);
+  assert.equal(a.packages[0].status, "INDETERMINATE");
+  assert.equal(a.packages[1].license, "ISC");
+});
+
+test("outside package, scope, manifest, evidence, loop and broken symlink", t => {
+  const { root, put, add, link, run, audit } = fixture(t);
+  add("safe","MIT");
+  put("../outside/package.json", { name:"SECRET_OUTSIDE", version:"1", license:"MIT" });
+  link("../outside", "node_modules/escape");
+  link("../outside", "node_modules/@escape");
+  link("../outside/package.json", "node_modules/safe/LICENSE");
+  mkdirSync(join(root,"node_modules/linked"));
+  link("../outside/package.json", "node_modules/linked/package.json");
+  link("node_modules/loop", "node_modules/loop");
+  link("absent", "node_modules/broken");
+  const a = audit(2);
+  assert.equal(a.errors.length, 6);
+  assert.doesNotMatch(JSON.stringify(a) + run("--detail").stderr, /SECRET_OUTSIDE/);
+});
+
+test("malformed metadata, missing dependencies, limits and PnP never pass", t => {
+  const { put, add, audit } = fixture(t);
+  put("package.json", {dependencies:{missing:"1"}});
+  put(".pnp.cjs", "throw Error('must never execute')");
+  add("bad","MIT WITH bogus");
+  put("node_modules/a/package.json", "{bad");
+  put("node_modules/b/package.json", Buffer.from([255]));
+  put("node_modules/c/package.json", " ".repeat(1048577));
+  put("node_modules/d/package.json", '{"license":"GPL-2.0","license":"MIT"}');
+  put("node_modules/e/package.json", '{"a":' + "[".repeat(64) + "]".repeat(64) + "}");
+  put("node_modules/empty/README","");
+  const a = audit(2);
+  assert.equal(a.scanStatus, "PARTIAL");
+  assert.equal(a.errors.length, 9);
+});
+
+test("read denial on non-root hosts, invalid workspaces and no shell execution", t => {
+  const { root, put, add, audit } = fixture(t);
+  const file = add("a","MIT");
+  const before = readFileSync(file);
+  put("package.json", {workspaces:["../outside"]});
+  put("node_modules/a/index.js","throw Error('must never execute')");
+  chmodSync(file,0);
+  try {
+    const a = audit(2);
+    assert.ok(a.errors.length >= (process.getuid?.() === 0 ? 1 : 2));
+  } finally { chmodSync(file,0o600); }
+  assert.deepEqual(readFileSync(file), before);
+  assert.equal(inspect(root).packages.length, 1);
+});
+
+test("terminal control and Markdown fence injection", t => {
+  const { add, run } = fixture(t);
+  add("x\n~~~\n<img src=x>\x1b[31m", "MIT", "1", "node_modules/unsafe");
+  const md = run("--markdown");
+  assert.equal(md.status, 2);
+  assert.equal(md.stdout.match(/~~~/g).length, 2);
+  assert.doesNotMatch(run("--detail").stdout, /\x1b|<img/);
+});
+
+test("large piped report is intact and sorted", t => {
+  const { add, audit } = fixture(t);
+  for (let i = 0; i < 1000; i++) add("p"+i, "Apache-2.0");
+  const a = audit(0);
+  assert.equal(a.packages.length, 1000);
+  assert.equal(a.packages.at(-1).name, "p999");
+});

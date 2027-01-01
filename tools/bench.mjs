@@ -9,9 +9,10 @@ import assert from "node:assert/strict";
 
 if (process.env.LC_BENCH_CHILD) {
   let calls = 0;
-  for (const key of ["existsSync", "realpathSync", "readdirSync", "readFileSync", "openSync", "closeSync", "readSync", "statSync", "lstatSync", "fstatSync"]) {
+  for (const key of ["opendirSync", "existsSync", "realpathSync", "readdirSync", "readFileSync", "openSync", "closeSync", "readSync", "statSync", "lstatSync", "fstatSync"]) {
     const original = fs[key];
     fs[key] = (...args) => { calls++; return original(...args); };
+    if (original.native) fs[key].native = (...args) => { calls++; return original.native(...args); };
   }
   syncBuiltinESMExports();
   process.on("exit", () => console.error(JSON.stringify({ calls, rssKiB: process.resourceUsage().maxRSS })));
