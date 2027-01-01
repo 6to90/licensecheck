@@ -1,19 +1,30 @@
 import { lstatSync, readFileSync } from "node:fs";
 import { isDeepStrictEqual } from "node:util";
 
+const text = x => typeof x === "string" && x.length > 0;
+const states = ["PASS","WARNING","VIOLATION"];
 function load(file) {
   const stat = lstatSync(file);
   if (!stat.isFile() || stat.size > 64 * 1024 * 1024) throw Error();
-  const r = JSON.parse(readFileSync(file, "utf8"));
+  const raw = new TextDecoder("utf8", {fatal:true}).decode(readFileSync(file));
+  const r = JSON.parse(raw);
+  // Accept CLI serialization with optional formatting. Duplicate JSON keys cannot round-trip.
+  if (JSON.stringify(r) !== raw.replace(/"(?:[^"\\]|\\.)*"|\s+/g, token => token[0] === '"' ? token : "")) throw Error();
   if (r.schemaVersion !== 1 || r.scanStatus !== "COMPLETE" || !Array.isArray(r.errors) || r.errors.length ||
-      !r.version || !r.dataVersion || r.scope.mode !== "installed" || !r.policy ||
+      !text(r.version) || !text(r.dataVersion) || r.scope.mode !== "installed" || r.scope.root !== "." ||
+      !Array.isArray(r.scope.managers) || !r.scope.managers.every(text) ||
+      !Number.isSafeInteger(r.scope.duplicates) || r.scope.duplicates < 0 ||
+      !["strong","weak","unknown"].includes(r.policy.failOn) || typeof r.policy.strict !== "boolean" ||
+      !["warn","deny"].includes(r.policy.unknown) ||
       !Array.isArray(r.packages) || r.summary.total !== r.packages.length) throw Error();
   const entries = new Map();
   const counts = [0, 0, 0, 0], licenses = new Set();
   let warnings = 0, violations = 0;
   for (const p of r.packages) {
-    if (!["PASS","WARNING","VIOLATION"].includes(p.status) || typeof p.path !== "string" || !p.path ||
-        !p.name || !p.version || !p.license || !Array.isArray(p.reasons) || !Array.isArray(p.evidence) || entries.has(p.path)) throw Error();
+    if (!states.includes(p.status) || ![p.path,p.name,p.version,p.license].every(text) || entries.has(p.path) ||
+        !Array.isArray(p.direct) || !p.direct.every(text) || !Array.isArray(p.reasons) || !p.reasons.length ||
+        !p.reasons.every(x => text(x.value) && text(x.reason) && states.includes(x.status)) ||
+        !Array.isArray(p.evidence) || !p.evidence.every(x => text(x.source) && !x.invalid)) throw Error();
     if (!Number.isInteger(p.risk) || p.risk < 0 || p.risk > 3 || typeof p.license !== "string") throw Error();
     counts[p.risk]++;
     licenses.add(p.license);

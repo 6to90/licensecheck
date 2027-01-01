@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { realpathSync, mkdtempSync, mkdirSync, rmSync, writeFileSync, readFileSync } from "node:fs";
+import { realpathSync, mkdtempSync, mkdirSync, rmSync, symlinkSync, writeFileSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -50,6 +50,18 @@ test("offline tarball install, CLI and agent comparison contract", t => {
   assert.equal(change.after.status,"VIOLATION");
   assert.equal(compare(before,partial).status,2);
   const bad = JSON.parse(readFileSync(before));
+  const invalid = join(dir,"invalid");
+  writeFileSync(invalid, JSON.stringify(bad).replace('"scanStatus":','"scanStatus":"PARTIAL","scanStatus":'));
+  assert.equal(compare(invalid,invalid).status,2);
+  for (const corrupt of [r => delete r.scope.managers, r => delete r.scope.duplicates, r => r.policy = {},
+    r => delete r.packages[0].direct, r => r.packages[0].reasons = [], r => r.packages[0].evidence = [{invalid:true}]]) {
+    const copy = structuredClone(bad);
+    corrupt(copy);
+    writeFileSync(invalid,JSON.stringify(copy));
+    assert.equal(compare(invalid,invalid).status,2);
+  }
+  writeFileSync(invalid,JSON.stringify(bad,null,2));
+  assert.deepEqual(JSON.parse(compare(before,invalid).stdout),[]);
   bad.scope.managers = ["pnpm-lock.yaml"];
   writeFileSync(before, JSON.stringify(bad));
   assert.match(compare(before,after).stderr, /managers/);
@@ -61,4 +73,24 @@ test("offline tarball install, CLI and agent comparison contract", t => {
   bad.summary.total = 0;
   writeFileSync(before, JSON.stringify(bad));
   assert.equal(compare(before,after).status,2);
+});
+
+test("project skill installation is explicit, self-contained and never replaces existing files", t => {
+  const tmp = mkdtempSync(join(tmpdir(),"lc-skills-"));
+  t.after(() => rmSync(tmp,{recursive:true}));
+  const install = (id, root) => spawnSync(process.execPath, ["tools/install-skill.mjs",id,root]);
+  for (const [client,parent] of [["codex",".agents"],["claude",".claude"],["cursor",".cursor"]]) {
+    assert.equal(install(client,tmp).status,0);
+    const target = join(tmp,parent,"skills/licensecheck-audit");
+    for (const file of ["SKILL.md","scripts/compare.mjs"])
+      assert.deepEqual(readFileSync(join(target,file)), readFileSync(join("skills/licensecheck-audit",file)));
+    writeFileSync(join(target,"SKILL.md"),"existing");
+    assert.equal(install(client,tmp).status,2);
+    assert.equal(readFileSync(join(target,"SKILL.md"),"utf8"),"existing");
+  }
+  const unsafe = join(tmp,"another");
+  mkdirSync(unsafe);
+  symlinkSync(tmp,join(unsafe,".claude"),"dir");
+  assert.equal(install("claude",unsafe).status,2);
+  assert.equal(install("unknown",tmp).status,2);
 });

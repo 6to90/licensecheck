@@ -8,8 +8,20 @@ under this repository's MIT license. Paid packaging does not grant exclusivity.
 
 ## Use in a project
 
-Copy the entire `skills/licensecheck-audit` directory to one project location
-supported by your client. Avoid duplicate installations.
+From a reviewed checkout, run one command for your client. The project directory
+must already exist. The installer writes only the two skill files under the
+selected project and refuses to overwrite an existing skill. To update, review
+the diff and keep your existing installation backed up separately.
+
+```sh
+node tools/install-skill.mjs codex /path/to/app
+node tools/install-skill.mjs claude /path/to/app
+node tools/install-skill.mjs cursor /path/to/app
+```
+
+Start a new session in the target project. Invoke `$licensecheck-audit` in
+Codex or `/licensecheck-audit` in Claude Code. Pick a single location per
+host to avoid duplicate discovery. See [client tests](rc2/clients.md).
 
 |Client|Project parent directory|Documentation|
 |---|---|---|
@@ -28,6 +40,8 @@ For manual comparison use
 It reads two local regular files up to 64 MiB each. Exit 0 means a comparison ran,
 including when changes or violations exist. Exit 2 rejects missing, incomplete or
 incomparable input. Check provenance separately. It cannot authenticate a supplied report.
+Supply original CLI JSON, optionally pretty-printed. The comparison rejects
+noncanonical escape or number encodings and conflicting duplicate keys.
 The script checks selected fields, totals and settings. A complete schema validator
 and native client end-to-end tests remain outside this check.
 
@@ -37,8 +51,8 @@ Generate a fresh archive from a reviewed commit in a clean checkout.
 
 ```sh
 mkdir -p dist
-git archive --format=zip -o dist/licensecheck-audit.zip HEAD LICENSE skills/licensecheck-audit
-unzip -t dist/licensecheck-audit.zip
+git archive --format=zip -o dist/licensecheck-audit-rc.2.zip HEAD LICENSE skills/licensecheck-audit
+python3 validation/agensi.py dist/licensecheck-audit-rc.2.zip
 ```
 
 [Packaging rules](https://www.agensi.io/docs/packaging) accept a ZIP with a named
