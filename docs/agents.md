@@ -1,0 +1,62 @@
+# Agent review and distribution
+
+The standalone CLI has no dependency on agents or marketplaces. The optional
+[review workflow](../skills/licensecheck-audit/SKILL.md) adds a release checklist,
+evidence review, comparison script, policy guidance and remediation planning.
+It can review supplied reports without installing the CLI. It is distributed
+under this repository's MIT license. Paid packaging does not grant exclusivity.
+
+## Use in a project
+
+Copy the entire `skills/licensecheck-audit` directory to one project location
+supported by your client. Avoid duplicate installations.
+
+|Client|Project parent directory|Documentation|
+|---|---|---|
+|Claude Code|.claude/skills/|[Skills](https://code.claude.com/docs/en/skills)|
+|Codex|.agents/skills/|[Build skills](https://developers.openai.com/codex/skills/)|
+|Cursor|.cursor/skills/|[Skills](https://cursor.com/docs/skills) (redirects to [Agents Window](https://docs.grok.com/build/agents-window/skills), verify the installed client)|
+
+Ask the agent to review an approved local report, or supply absolute paths to a trusted CLI,
+project and optional policy. Example request: “Run a strict pre-release audit. Show evidence
+for each exception and unknown, then propose replacements without changing files.”
+An agent needs permission to run local processes to scan. A chat-only client can review
+reports. Check provider data retention and permissions before sharing package inventories.
+
+For manual comparison use
+`node skills/licensecheck-audit/scripts/compare.mjs before.json after.json`.
+It reads two local regular files up to 64 MiB each. Exit 0 means a comparison ran,
+including when changes or violations exist. Exit 2 rejects missing, incomplete or
+incomparable input. Check provenance separately. It cannot authenticate a supplied report.
+The script checks selected fields, totals and settings. A complete schema validator
+and native client end-to-end tests remain outside this check.
+
+## Agensi candidate
+
+Generate a fresh archive from a reviewed commit in a clean checkout.
+
+```sh
+mkdir -p dist
+git archive --format=zip -o dist/licensecheck-audit.zip HEAD LICENSE skills/licensecheck-audit
+unzip -t dist/licensecheck-audit.zip
+```
+
+[Packaging rules](https://www.agensi.io/docs/packaging) accept a ZIP with a named
+SKILL.md and supporting text files. This package includes one skill and a script,
+without bundled dependencies, links, plugins or binaries. [Marketplace scope](https://www.agensi.io/docs/what-you-can-sell)
+requires a usable workflow without a separate service or account controlled by the seller.
+Review supplied reports directly if there is no local tool. Describe the CLI as optional.
+The paid value proposition is guided review, comparison and triage. No online tool
+calls are required. The workflow adds zero API fees. Agent, marketplace and payment
+costs depend on the user's arrangements. Require a quote and explicit approval
+before any paid step.
+
+[Agensi terms](https://www.agensi.io/terms) require users to be at least 18 with
+capacity to contract. No guardian override was verified. Do not proceed for an
+ineligible user. The reviewed terms describe a 70% creator share and 30% platform
+share on the net sale price excluding tax. Check current terms, distribution rights,
+refunds, privacy, eligibility and payment provider requirements before submission.
+Paid listing requires enabled payouts via Stripe Connect or Zoneless and marketplace
+review. Obtain separate approval before account creation, seller registration,
+terms acceptance, payment or payout setup, upload or publication. Local checks
+establish neither listing approval nor live platform compatibility.
