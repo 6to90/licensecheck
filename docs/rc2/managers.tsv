@@ -1,0 +1,16 @@
+manager	version	case	scan	policy	exit	duplicates
+npm	11.20.0	installed	COMPLETE	PASS	0	0
+npm	11.20.0	missing	FAILED	INDETERMINATE	2	0
+npm	11.20.0	corrupt	PARTIAL	INDETERMINATE	2	0
+npm	11.20.0	denied	PARTIAL	INDETERMINATE	2	0
+npm	11.20.0	cycle	COMPLETE	PASS	0	1
+pnpm	11.15.1	installed	COMPLETE	PASS	0	1
+pnpm	11.15.1	missing	PARTIAL	INDETERMINATE	2	0
+pnpm	11.15.1	corrupt	PARTIAL	INDETERMINATE	2	1
+pnpm	11.15.1	denied	PARTIAL	INDETERMINATE	2	1
+pnpm	11.15.1	cycle	COMPLETE	PASS	0	2
+yarn	1.22.22	installed	COMPLETE	PASS	0	0
+yarn	1.22.22	missing	FAILED	INDETERMINATE	2	0
+yarn	1.22.22	corrupt	PARTIAL	INDETERMINATE	2	0
+yarn	1.22.22	denied	PARTIAL	INDETERMINATE	2	0
+yarn	1.22.22	cycle	COMPLETE	PASS	0	1
