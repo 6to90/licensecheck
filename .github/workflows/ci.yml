@@ -4,9 +4,17 @@ permissions:
   contents: read
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
     strategy:
-      matrix: { node: [18, 20, 22, 24, 26] }
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        node: [18, 20, 22, 24, 26]
+        include:
+          - os: macos-latest
+            node: 24
+          - os: windows-latest
+            node: 24
     steps:
       - uses: actions/checkout@v4
         with:
@@ -15,3 +23,12 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
       - run: npm test
+      - name: Verify installed Windows command shim
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $file = npm pack --ignore-scripts --silent
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          npm install --prefix "$env:RUNNER_TEMP/tools" --offline --ignore-scripts --no-audit --no-fund "$PWD/$file"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          & "$env:RUNNER_TEMP/tools/node_modules/.bin/licensecheck.cmd" --version

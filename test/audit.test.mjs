@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { spawnSync, execFileSync } from "node:child_process";
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -21,7 +21,7 @@ function fixture(t) {
   }
   const add = (name, license, version = "1", path = "node_modules/" + name) =>
     put(path + "/package.json", { name, license, version });
-  const link = (to, path) => symlinkSync(join(root, to), join(root, path));
+  const link = (to, path) => symlinkSync(join(root, to), join(root, path), to.endsWith(".json") ? "file" : "dir");
   const run = (...args) => spawnSync(process.execPath, [cli, root, ...args], { encoding: "utf8", timeout: 15000, maxBuffer: 8 * 1024 * 1024 });
   function audit(status, ...args) {
     const result = run("--ci", ...args);
@@ -146,11 +146,17 @@ test("read denial on non-root hosts, invalid workspaces and no shell execution",
   const before = readFileSync(file);
   put("package.json", {workspaces:["../outside"]});
   put("node_modules/a/index.js","throw Error('must never execute')");
-  chmodSync(file,0);
+  const windows = process.platform === "win32";
+  const user = windows && execFileSync("whoami", {encoding:"utf8"}).trim();
+  if (windows) execFileSync("icacls", [file, "/deny", user + ":(R)"]);
+  else chmodSync(file,0);
   try {
     const a = audit(2);
     assert.ok(a.errors.length >= (process.getuid?.() === 0 ? 1 : 2));
-  } finally { chmodSync(file,0o600); }
+  } finally {
+    if (windows) execFileSync("icacls", [file, "/remove:d", user]);
+    else chmodSync(file,0o600);
+  }
   assert.deepEqual(readFileSync(file), before);
   assert.equal(inspect(root).packages.length, 1);
 });
@@ -204,4 +210,27 @@ test("excess evidence and unsupported workspace breadth report incomplete scope"
   const result = audit(2);
   assert.equal(result.scanStatus, "PARTIAL");
   assert.equal(result.errors.length, 2);
+});
+
+test("nested discovery follows the filesystem's case rules", t => {
+  const { root, add, run } = fixture(t);
+  add("x", "MIT");
+  add("restricted", "GPL-3.0-only", "1", "node_modules/x/Node_Modules/restricted");
+  let visible = true;
+  try { readFileSync(join(root,"node_modules/x/node_modules/restricted/package.json")); }
+  catch (e) { assert.equal(e.code, "ENOENT"); visible = false; }
+  const r = run("--strict","--ci");
+  assert.equal(r.status, visible ? 1 : 0);
+  assert.equal(JSON.parse(r.stdout).summary.total, visible ? 2 : 1);
+});
+
+test("lock evidence must describe the same installed identity and a supported format", t => {
+  const { add, put, audit } = fixture(t);
+  add("x", undefined);
+  for (const [lockfileVersion,name,exit] of [[1,"x",1],[999,"x",1],["bad","x",1],[2,"other",1],[3,"other",1],[2,"x",0],[3,undefined,0]]) {
+    put("package-lock.json",{lockfileVersion,packages:{"node_modules/x":{name,version:"1",license:"MIT"}}});
+    const a = audit(exit,"--strict");
+    assert.equal(a.packages[0].license, exit ? "UNKNOWN" : "MIT");
+    assert.equal(a.scanStatus, exit && lockfileVersion !== 1 ? "PARTIAL" : "COMPLETE");
+  }
 });

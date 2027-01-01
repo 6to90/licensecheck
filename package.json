@@ -1,7 +1,7 @@
 {
   "description": "Audit installed dependency licenses and enforce local policies offline with zero runtime dependencies.",
   "name": "licensecheck",
-  "version": "2.0.0-rc.1",
+  "version": "2.0.0-rc.2",
   "type": "module",
   "bin": {
     "licensecheck": "licensecheck.mjs"
@@ -23,7 +23,7 @@
   },
   "homepage": "https://github.com/6to90/licensecheck#readme",
   "scripts": {
-    "test": "node licensecheck.test.mjs && node --test test/*.test.mjs"
+    "test": "node --test"
   },
   "license": "MIT",
   "keywords": [

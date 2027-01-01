@@ -12,7 +12,8 @@ test("offline tarball install, CLI and agent comparison contract", t => {
   assert.deepEqual(Object.keys(pkg.dependencies ?? {}), []);
   assert.deepEqual(Object.keys(pkg.optionalDependencies ?? {}), []);
   assert.deepEqual(Object.keys(pkg.peerDependencies ?? {}), []);
-  const npm = (...args) => execFileSync("npm", [...args, "--offline", "--ignore-scripts", "--no-audit", "--no-fund"], { encoding: "utf8" });
+  const npmCli = process.env.npm_execpath;
+  const npm = (...args) => execFileSync(npmCli ? process.execPath : "npm", [...(npmCli ? [npmCli] : []), ...args, "--offline", "--ignore-scripts", "--no-audit", "--no-fund"], { encoding: "utf8" });
   const [pack] = JSON.parse(npm("pack", "--json", "--pack-destination", dir));
   assert.deepEqual(pack.files.map(f => f.path).sort(), [
     "LICENSE", "README.md", "SPDX-DATA.md", "licensecheck.mjs", "package.json",
@@ -24,14 +25,16 @@ test("offline tarball install, CLI and agent comparison contract", t => {
   const tree = JSON.parse(npm("ls", "--prefix", install, "--all", "--json"));
   assert.deepEqual(Object.keys(tree.dependencies), ["licensecheck"]);
   assert.deepEqual(tree.dependencies.licensecheck.dependencies ?? {}, {});
-  const cli = join(install,"node_modules/.bin/licensecheck");
-  assert.equal(execFileSync(cli, ["-v"], { encoding:"utf8" }).trim(), pkg.version);
+  const windows = process.platform === "win32";
+  const cli = windows ? process.execPath : join(install,"node_modules/.bin/licensecheck");
+  const entry = windows ? [join(install,"node_modules/licensecheck/licensecheck.mjs")] : [];
+  assert.equal(execFileSync(cli, [...entry, "-v"], { encoding:"utf8" }).trim(), pkg.version);
   const root = join(dir,"app");
   const dep = join(root,"node_modules","a");
   mkdirSync(dep, { recursive:true });
   function audit(name, license, code) {
     writeFileSync(join(dep,"package.json"), JSON.stringify({ name:"a",version:"1",license }));
-    const result = spawnSync(cli, ["--report=json","--",root], {encoding:"utf8"});
+    const result = spawnSync(cli, [...entry, "--report=json","--",root], {encoding:"utf8"});
     assert.equal(result.status, code, result.stderr);
     const path = join(dir,name);
     writeFileSync(path,result.stdout);
