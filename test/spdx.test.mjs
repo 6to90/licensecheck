@@ -69,3 +69,47 @@ test("explicit grants are exact, restrictions also cover modified terms", () => 
     assert.equal(compile({allow:[term]}).decide("a","1",tree).status, "PASS");
   }
 });
+
+test("finite policy oracle covers nested alternatives, modifiers, thresholds and strict mode", () => {
+  const terms = ["MIT", "MPL-2.0", "GPL-2.0+ WITH Classpath-exception-2.0", "DocumentRef-lib:LicenseRef-custom"];
+  const levels = ["PASS","WARNING","VIOLATION"];
+  const cases = [
+    [{}, "strong", [0,1,2,1]],
+    [{}, "weak", [0,2,2,1]],
+    [{}, "unknown", [0,2,2,2]],
+    [{unknown:"deny"}, "strong", [0,1,2,2]],
+    [{deny:["MIT"],allow:[terms[2]],warn:[terms[3]]}, "strong", [2,2,0,1]],
+    [{warn:["GPL-2.0"],deny:["MPL-2.0"]}, "weak", [0,2,1,1]],
+  ];
+  for (const [config, mode, expected] of cases) for (const strict of [false,true]) {
+    const { decide } = compile(config,mode,strict);
+    const rank = expected.map(x => strict && x === 1 ? 2 : x);
+    const verify = (s, result) => {
+      const tree = parse(s);
+      const canonical = parse(normalize(tree));
+      assert.equal(decide("x","1",tree).status,levels[result],s);
+      assert.deepEqual(decide("x","1",canonical),decide("x","1",tree),s);
+    };
+    for (const [i,a] of terms.entries()) for (const [j,b] of terms.entries()) for (const [k,c] of terms.entries()) {
+      const [x,y,z] = [rank[i],rank[j],rank[k]];
+      verify(a+" OR "+b+" AND "+c, Math.min(x,Math.max(y,z)));
+      verify("("+a+" OR "+b+") AND "+c, Math.max(Math.min(x,y),z));
+      verify(c+" AND ("+b+" OR "+a+")", Math.max(Math.min(x,y),z));
+    }
+  }
+});
+
+test("grammar and policy boundaries reject unsupported syntax without evaluating a prefix", () => {
+  const nested = n => "(".repeat(n) + "MIT" + ")".repeat(n);
+  assert.equal(normalize(parse(nested(127))),"MIT");
+  assert.throws(() => parse(nested(128)));
+  assert.equal(normalize(parse("MIT".padEnd(4096))),"MIT");
+  assert.throws(() => parse("MIT".padEnd(4097)));
+  for (const bad of ["MIT OR (GPL-2.0 WITH)", "MIT OR LicenseRef-", "MIT OR DocumentRef-:LicenseRef-X",
+    "MIT OR MIT WITH MIT", "MIT WITH LLVM-exception WITH LLVM-exception", "MIT OR Apache-2.0 +",
+    "MIT OR GPL-3.0 WITH AdditionRef-local","MIT (OR ISC)","MIT OR ISC) AND BSD-3-Clause","MIT OR MIT\u00a0AND ISC"])
+    assert.throws(() => parse(bad),bad);
+  for (const config of [{warn:null},{exceptions:{}},{exceptions:[{name:"x",version:1,license:"MIT"}]},
+    {exceptions:[{name:"../x",license:"MIT"}]}, {deny:["MIT WITH unknown"]}])
+    assert.throws(() => compile(config));
+});
