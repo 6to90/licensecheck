@@ -234,3 +234,20 @@ test("lock evidence must describe the same installed identity and a supported fo
     assert.equal(a.scanStatus, exit && lockfileVersion !== 1 ? "PARTIAL" : "COMPLETE");
   }
 });
+
+test("an omitted lock name inherits its install path, while aliases require the actual name", t => {
+  const { add, put, audit } = fixture(t);
+  add("@team/real", undefined, "1", "node_modules/alias");
+  add("@team/direct", undefined);
+  const packages = {
+    "node_modules/alias": {version:"1",license:"MIT"},
+    "node_modules/@team/direct": {version:"1",license:"ISC"}
+  };
+  put("package-lock.json",{lockfileVersion:3,packages});
+  const mismatch = audit(1,"--strict");
+  assert.equal(mismatch.scanStatus,"PARTIAL");
+  assert.equal(mismatch.packages.find(p => p.name === "@team/real").risk,3);
+  packages["node_modules/alias"].name = "@team/real";
+  put("package-lock.json",{lockfileVersion:3,packages});
+  assert.equal(audit(0,"--strict").policyStatus,"PASS");
+});
