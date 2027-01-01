@@ -1,6 +1,6 @@
 # Contributing
 
-Use a current Node.js release and npm on a POSIX host. The CLI targets Node 18+
+Use a current Node.js release and npm. Windows tests need symlink support. The CLI targets Node 18+
 and has no build step or runtime dependencies. A checkout needs no npm install.
 
 ```sh
@@ -12,6 +12,9 @@ node tools/bench.mjs
 The regression suite checks the legacy interface, parser, policy, filesystem,
 CLI, offline tarball install and skill contract. Benchmarks create and remove
 synthetic packages in a temporary directory. Compare on the same machine.
+See [RC.2 validation](docs/rc2/README.md) for opt-in network, client and
+package manager checks. The public release corpus is isolated test data.
+Never install it in the CLI or run dependency scripts from it.
 
 - Reproduce a bug with the smallest sanitized fixture. Include expected and
   actual status, exit code and affected version.

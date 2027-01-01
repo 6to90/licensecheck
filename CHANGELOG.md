@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.0.0-rc.2 — unreleased
+
+- Fixed nested discovery on case-insensitive volumes and rejected lock evidence
+  from mismatched identities or unsupported lock formats.
+- Added Windows and macOS CI, independent public release comparisons, repeated
+  performance measurements and real package manager fault tests.
+- Added an explicit project skill installer and stricter checks on supplied
+  comparison reports. See [validation evidence](docs/rc2/README.md).
+
 ## 2.0.0-rc.1 — unreleased
 
 - Added bounded installed-tree scanning, root dependency groups, workspace checks,

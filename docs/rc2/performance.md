@@ -41,3 +41,24 @@ link still left a visible store copy, correctly producing PARTIAL. npm and
 Yarn had no remaining copy and returned FAILED. All three cycle cases
 terminated with one package and at least one duplicate visit. These tests
 exercise installed layouts, not YAML workspace support or Yarn PnP.
+
+## Final repeat after the implicit lock identity fix
+
+The first batch above used 8c11620. A second independent batch used e79844a
+against the same RC.1 checkout, same machine, harness and fixtures. This workload
+has no lockfile, so it does not time lock parsing. All [second-batch samples](final-bench.jsonl)
+are retained, including the increased dispersion. Both batches together contain
+140 measured processes, with warm-ups excluded. Use the second batch when
+evaluating the final code alone.
+
+|Packages|RC.1 median ms|MAD ms|Peak KiB|RC.2 median ms|MAD ms|Peak KiB|
+|---:|---:|---:|---:|---:|---:|---:|
+|0|56.97|0.49|45664|56.32|0.12|45584|
+|100|67.48|0.39|50784|68.16|0.51|51088|
+|1000|133.27|1.18|59952|132.61|0.93|59536|
+|5000|406.63|2.90|78544|416.35|8.54|78336|
+|10000|861.92|76.74|102576|939.62|155.99|102848|
+
+At 10,000 packages the second RC.2 median was 77.70 ms higher. The variability
+precludes attributing this difference to a specific code change. Across both
+batches the RC.2 peak was 103,072 KiB, about 100.7 MiB.

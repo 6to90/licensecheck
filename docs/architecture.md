@@ -33,7 +33,9 @@ See [security](../SECURITY.md) for residual races.
 lib/evidence.mjs prefers the first parsed declaration from license, legacy licenses,
 npm package-lock.json packages indexed by canonical path, then package-root
 LICENSE, LICENCE or COPYING files. Arrays are alternatives. The lock index is
-supplementary. Version mismatches cause errors. Lockfile v1, yarn.lock and
+supplementary. Only npm lock versions 2 and 3 supply declarations. A mismatched
+version or name invalidates the entry. When a name is omitted, the installed
+folder and optional scope identify it. Lockfile v1, yarn.lock and
 pnpm-lock.yaml are presence signals only. A lock entry alone cannot add a package.
 
 Only explicit standalone SPDX-License-Identifier lines in matching files are parsed.

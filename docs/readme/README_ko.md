@@ -3,9 +3,15 @@
 [English](../../README.md) · [사용법과 정책](../usage.md) · [검사 범위](../architecture.md)
 
 설치된 Node.js 의존성의 라이선스 선언과 근거를 읽고 프로젝트 정책을 적용합니다.
-현재 버전은 공개 배포 전인 2.0.0-rc.1입니다. Node.js 18 이상에서 별도 런타임 의존성이나 API 없이 실행합니다.
+현재 버전은 공개 배포 전인 2.0.0-rc.2입니다. Node.js 18 이상에서 별도 런타임 의존성이나 API 없이 실행합니다.
 
-검토한 개발 브랜치에서 다음 명령을 실행하세요. 검사할 프로젝트에
+신뢰하는 디렉터리에서 아래 명령 하나로 고정된 버전을 내려받아 검사할 수 있습니다.
+
+```sh
+npx --yes --ignore-scripts https://codeload.github.com/6to90/licensecheck/tar.gz/e79844adee532f35ef495fd06ab1a63e082aa754 /path/to/app
+```
+
+오프라인 검사는 검토한 RC.2 저장소에서 다음 명령을 실행하세요. 검사할 프로젝트에
 `node_modules`가 있어야 합니다.
 
 ```sh
@@ -26,4 +32,4 @@ PARTIAL과 FAILED는 누락이나 오류가 있는 상태로 출시 판단을 �
 일반 라이선스 본문이나 고지문만으로 라이선스를 확정하지 않습니다.
 법적 의무는 실제 사용, 수정, 배포, 네트워크 제공 방식과 원문을 토대로 별도 검토하세요.
 
-[MIT](../../LICENSE) · [SPDX 데이터 출처](../../SPDX-DATA.md) · [검증 결과](../verification.md)
+[MIT](../../LICENSE) · [SPDX 데이터 출처](../../SPDX-DATA.md) · [RC.2 검증](../rc2/README.md) · [Skill 설치](../agents.md)

@@ -7,10 +7,19 @@ shows which packages need review, where their declarations came from, and
 whether the scan finished. It runs offline with Node.js 18+ and zero runtime
 dependencies.
 
-**Release candidate 2.0.0-rc.1.** Use a reviewed checkout of
-[6to90/licensecheck](https://github.com/6to90/licensecheck) on the
-`dev/licensecheck-2` branch. The examples below run from that checkout.
-The target project needs an existing `node_modules` directory.
+## Try 2.0.0-rc.2
+
+Run this from a trusted directory with npm available. Replace the final path
+with a project that already has `node_modules`. This downloads the CLI from
+[a fixed revision](https://github.com/6to90/licensecheck/commit/e79844adee532f35ef495fd06ab1a63e082aa754).
+The audit runs locally. The candidate has not been published to npm.
+
+```sh
+npx --yes --ignore-scripts https://codeload.github.com/6to90/licensecheck/tar.gz/e79844adee532f35ef495fd06ab1a63e082aa754 /path/to/app
+```
+
+For offline use, run the following in a reviewed checkout of the
+[RC.2 branch](https://github.com/6to90/licensecheck/tree/dev/licensecheck-2-rc2).
 
 ```sh
 node licensecheck.mjs /path/to/app
@@ -21,9 +30,14 @@ node licensecheck.mjs /path/to/app --markdown
 
 For a local installation, run `npm pack --ignore-scripts` in the reviewed
 checkout. Install the resulting tarball in a separate tools directory with
-`npm install --offline --ignore-scripts --no-audit --no-fund /path/to/licensecheck-2.0.0-rc.1.tgz`.
+`npm install --offline --ignore-scripts --no-audit --no-fund /path/to/licensecheck-2.0.0-rc.2.tgz`.
 Run `./node_modules/.bin/licensecheck /path/to/app` from that directory.
 No build, API key or hosted service is required.
+
+For the optional release review skill, run
+`node tools/install-skill.mjs codex /path/to/app` from the checkout.
+Choose `claude` or `cursor` for their project directories.
+Read the [client verification limits](docs/rc2/clients.md) before relying on automation.
 
 ## Read a result
 
@@ -58,7 +72,8 @@ A passing policy does not establish legal compliance.
 ## Project
 
 - [Usage, CI, migration and schema](docs/usage.md)
-- [Verification results and benchmarks](docs/verification.md) and [audit findings](docs/audit.md)
+- [RC.2 validation and security review](docs/rc2/README.md), [41 public projects](docs/rc2/corpus.md) and [repeated benchmarks](docs/rc2/performance.md)
+- [RC.1 verification](docs/verification.md) and [baseline audit findings](docs/audit.md)
 - [SPDX identifiers and provenance](SPDX-DATA.md)
 - [Contributing](CONTRIBUTING.md), [security](SECURITY.md) and [release notes](CHANGELOG.md)
 
