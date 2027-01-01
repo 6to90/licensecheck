@@ -62,3 +62,13 @@ out-of-memory termination, Windows, other package manager versions, actual
 native agent hosting and live marketplace acceptance remain unverified.
 No SBOM export was added. The inventory cannot attest to all shipped components.
 Publishing, seller setup and payments require separate authorization.
+
+## Installation follow-up
+
+FAILED on first validation with npm 11.20.0 on macOS using an aliased /var
+temporary prefix and a tarball in another directory. The CLI ran, but npm ls
+reported ELSPROBLEMS and the generated lockfile mixed /var and /private/var paths.
+VERIFIED with a fresh installation of the same tarball using the canonical
+/private/var prefix. npm ls --all showed only licensecheck and the installed
+executable audited that installation as COMPLETE and PASS. Use physical paths
+for temporary prefixes. The install test now checks the actual dependency tree.

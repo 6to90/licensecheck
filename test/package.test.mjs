@@ -1,12 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync, readFileSync } from "node:fs";
+import { realpathSync, mkdtempSync, mkdirSync, rmSync, writeFileSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 test("offline tarball install, CLI and agent comparison contract", t => {
-  const dir = mkdtempSync(join(tmpdir(), "lc-install-"));
+  const dir = mkdtempSync(join(realpathSync(tmpdir()), "lc-install-"));
   t.after(() => rmSync(dir, { recursive: true }));
   const pkg = JSON.parse(readFileSync("package.json"));
   assert.deepEqual(Object.keys(pkg.dependencies ?? {}), []);
@@ -21,6 +21,9 @@ test("offline tarball install, CLI and agent comparison contract", t => {
   const install = join(dir,"tools");
   mkdirSync(install);
   npm("install", "--prefix", install, join(dir,pack.filename));
+  const tree = JSON.parse(npm("ls", "--prefix", install, "--all", "--json"));
+  assert.deepEqual(Object.keys(tree.dependencies), ["licensecheck"]);
+  assert.deepEqual(tree.dependencies.licensecheck.dependencies ?? {}, {});
   const cli = join(install,"node_modules/.bin/licensecheck");
   assert.equal(execFileSync(cli, ["-v"], { encoding:"utf8" }).trim(), pkg.version);
   const root = join(dir,"app");
