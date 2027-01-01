@@ -42,6 +42,10 @@ including when changes or violations exist. Exit 2 rejects missing, incomplete o
 incomparable input. Check provenance separately. It cannot authenticate a supplied report.
 Supply original CLI JSON, optionally pretty-printed. The comparison rejects
 noncanonical escape or number encodings and conflicting duplicate keys.
+It also rejects reports containing the literal `[redacted]` marker, including
+a coincidental occurrence in a name. Masking can make different findings identical.
+An exception must agree with both the package and the recorded policy. Without an
+exception a package status must occur among its leaf decisions.
 The script checks selected fields, totals and settings. A complete schema validator
 and native client end-to-end tests remain outside this check.
 

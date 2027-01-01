@@ -23,6 +23,8 @@ Use only approved tools. No sign-up, external API, purchase or package install i
 * Check version, dataVersion, scope, policy, summary totals against packages, errors
   and status. An array is legacy output. Missing, truncated, inconsistent, unsupported
   or incomplete data blocks sign-off. COMPLETE requires zero scan errors.
+  If either report contains `[redacted]`, withhold sign-off and comparison.
+  Masking can hide changes to paths, licenses or policies. Keep secrets masked.
   Exit 1 means a known violation, even during PARTIAL. Exit 2 means an error
   or incomplete audit. A signal or missing exit after running is a failed audit.
   Only a complete PASS with verified provenance and exit 0 is a pass under that

@@ -43,3 +43,23 @@ A negative control at 40261eb found that Python optimization removed the
 validator's assertions and an empty ZIP incorrectly passed. The validator now
 refuses optimized execution. Ubuntu CI checks a real candidate archive and
 requires rejection of an incomplete ZIP under both normal and optimized Python.
+
+## Second independent review
+
+An independent agent exercised an isolated archive of 40261eb with local
+synthetic manifests. MIT passed. GPL, unknown under strict policy and an AND
+requiring GPL returned 1. Missing dependencies and conflicting evidence returned
+2. The following P2 comparison defects were reproduced and corrected.
+
+- Two distinct LicenseRef values with credential-shaped suffixes under the same
+  MIT alternative produced identical masked reports. Comparing the pair had
+  returned an empty change set. The comparison now exits 2 on any redaction
+  marker. It never attempts to reveal the original data.
+- A supplied report with a single GPL denial had its aggregate and package
+  statuses changed to PASS. It compared successfully to itself. A package
+  outcome must now appear among its leaf decisions unless a recorded policy
+  exception matches its identity and license. A valid exception still passes.
+
+The offline package test exercises both regressions. These are consistency
+checks. Neither the comparison nor a supplied report authenticates the data
+or establishes that a publisher's license declaration is true.

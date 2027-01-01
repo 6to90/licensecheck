@@ -7,6 +7,10 @@ function load(file) {
   const stat = lstatSync(file);
   if (!stat.isFile() || stat.size > 64 * 1024 * 1024) throw Error();
   const raw = new TextDecoder("utf8", {fatal:true}).decode(readFileSync(file));
+  if (raw.includes("[redacted]")) {
+    message = "Redacted reports cannot establish whether dependencies or terms changed";
+    throw Error();
+  }
   const r = JSON.parse(raw);
   // Accept CLI serialization with optional formatting. Duplicate JSON keys cannot round-trip.
   if (JSON.stringify(r) !== raw.replace(/"(?:[^"\\]|\\.)*"|\s+/g, token => token[0] === '"' ? token : "")) throw Error();
@@ -28,6 +32,15 @@ function load(file) {
     if (!Number.isInteger(p.risk) || p.risk < 0 || p.risk > 3 || typeof p.license !== "string") throw Error();
     counts[p.risk]++;
     licenses.add(p.license);
+    if (p.exception !== undefined) {
+      const e = p.exception;
+      if (p.status !== "PASS" || e.name !== p.name || e.license !== p.license ||
+          (e.version !== undefined && e.version !== p.version) ||
+          !r.policy.exceptions?.some(rule => isDeepStrictEqual(rule,e))) throw Error();
+    } else if (!p.reasons.some(reason => reason.status === p.status)) {
+      // AND and OR both select one of the leaf outcomes.
+      throw Error();
+    }
     entries.set(p.path, p);
     if (p.status === "WARNING") warnings++;
     if (p.status === "VIOLATION") violations++;

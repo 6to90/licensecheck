@@ -49,8 +49,23 @@ test("offline tarball install, CLI and agent comparison contract", t => {
   assert.equal(change.before.status,"PASS");
   assert.equal(change.after.status,"VIOLATION");
   assert.equal(compare(before,partial).status,2);
+  const masked = ["A","B"].map(letter => audit(letter,"MIT OR LicenseRef-sk-" + letter.repeat(20),0));
+  assert.deepEqual(readFileSync(masked[0]),readFileSync(masked[1]));
+  assert.equal(compare(...masked).status,2);
   const bad = JSON.parse(readFileSync(before));
   const invalid = join(dir,"invalid");
+  const contradictory = JSON.parse(readFileSync(after));
+  contradictory.packages[0].status = contradictory.policyStatus = "PASS";
+  contradictory.summary.violations = 0;
+  writeFileSync(invalid,JSON.stringify(contradictory));
+  assert.equal(compare(invalid,invalid).status,2);
+  const grant = {name:"a",version:"1",license:"GPL-3.0-only"};
+  contradictory.packages[0].exception = grant;
+  writeFileSync(invalid,JSON.stringify(contradictory));
+  assert.equal(compare(invalid,invalid).status,2);
+  contradictory.policy.exceptions = [grant];
+  writeFileSync(invalid,JSON.stringify(contradictory));
+  assert.deepEqual(JSON.parse(compare(invalid,invalid).stdout),[]);
   writeFileSync(invalid, JSON.stringify(bad).replace('"scanStatus":','"scanStatus":"PARTIAL","scanStatus":'));
   assert.equal(compare(invalid,invalid).status,2);
   for (const corrupt of [r => delete r.scope.managers, r => delete r.scope.duplicates, r => r.policy = {},
