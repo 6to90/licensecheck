@@ -1,12 +1,57 @@
 name: ci
 on: [push, pull_request]
+permissions:
+  contents: read
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
     strategy:
-      matrix: { node: [18, 20, 22] }
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        node: [18, 20, 22, 24, 26]
+        include:
+          - os: macos-15-intel
+            node: 24
+          - os: windows-latest
+            node: 24
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: "${{ matrix.node }}" }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+          package-manager-cache: false
+      - name: Pack the pinned RC.2 baseline for upgrade testing
+        shell: bash
+        run: |
+          set -eo pipefail
+          mkdir -p dist/baseline
+          git archive 8ca13b30a36858b349bfe9de8daaeb4e9504c03d LICENSE README.md package.json SPDX-DATA.md licensecheck.mjs lib | tar -xf - -C dist/baseline
+          npm pack ./dist/baseline --pack-destination dist --offline --ignore-scripts
       - run: npm test
+        env:
+          LC_RC2_TARBALL: ${{ github.workspace }}/dist/licensecheck-2.0.0-rc.2.tgz
+      - name: Verify Skill archive and reject incomplete uploads
+        if: runner.os == 'Linux' && matrix.node == 24
+        run: |
+          git archive --format=zip -o "$RUNNER_TEMP/skill.zip" HEAD LICENSE skills/licensecheck-audit
+          python3 validation/agensi.py "$RUNNER_TEMP/skill.zip"
+          git archive --format=zip -o "$RUNNER_TEMP/incomplete.zip" HEAD LICENSE
+          for mode in 0 1; do
+            if PYTHONOPTIMIZE=$mode python3 validation/agensi.py "$RUNNER_TEMP/incomplete.zip"; then
+              echo "Incomplete archive was accepted"
+              exit 1
+            fi
+          done
+      - name: Verify installed Windows command shim
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $file = npm pack --ignore-scripts --silent
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          npm install --prefix "$env:RUNNER_TEMP/tools" --offline --ignore-scripts --no-audit --no-fund "$PWD/$file"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          & "$env:RUNNER_TEMP/tools/node_modules/.bin/licensecheck.cmd" --version

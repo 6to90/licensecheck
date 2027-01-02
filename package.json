@@ -1,13 +1,16 @@
 {
-  "description": "List dependency licenses in node_modules and flag copyleft/unknown. Zero dependencies.",
+  "description": "Audit installed dependency licenses and enforce local policies offline with zero runtime dependencies.",
   "name": "licensecheck",
-  "version": "0.2.0",
+  "version": "2.0.0-rc.3",
+  "private": true,
   "type": "module",
   "bin": {
     "licensecheck": "licensecheck.mjs"
   },
   "files": [
-    "licensecheck.mjs"
+    "licensecheck.mjs",
+    "lib",
+    "SPDX-DATA.md"
   ],
   "engines": {
     "node": ">=18"
@@ -21,7 +24,7 @@
   },
   "homepage": "https://github.com/6to90/licensecheck#readme",
   "scripts": {
-    "test": "node licensecheck.test.mjs"
+    "test": "node --test"
   },
   "license": "MIT",
   "keywords": [
