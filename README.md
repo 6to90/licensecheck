@@ -11,13 +11,13 @@ dependencies.
 
 Run this from a trusted directory with npm available. Replace the final path
 with a project that already has `node_modules`. This downloads the CLI from
-[a fixed revision](https://github.com/6to90/licensecheck/commit/a25eb1829379cca51155035616f7a3c1355c0326).
+[a fixed revision](https://github.com/6to90/licensecheck/commit/3beafb2231faa0a06c15082ab5f84b45f7d18290).
 The audit runs locally. **Use the complete URL.** The bare npm package name
 `licensecheck` belongs to another project. This candidate is a local tarball
 with registry publication disabled.
 
 ```sh
-npx --yes --ignore-scripts https://codeload.github.com/6to90/licensecheck/tar.gz/a25eb1829379cca51155035616f7a3c1355c0326 /path/to/app
+npx --yes --ignore-scripts https://codeload.github.com/6to90/licensecheck/tar.gz/3beafb2231faa0a06c15082ab5f84b45f7d18290 /path/to/app
 ```
 
 For offline use, run the following in a reviewed checkout of the

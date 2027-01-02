@@ -39,6 +39,19 @@ controls in a fresh archive. Its focused test run passed 27 tests.
 |P2 lib/scan.mjs visit|Sanitizing a control character could collapse two paths to the same displayed key.|Changed paths block completion. PARTIAL, exit 2.|
 |P2 lib/spdx.mjs parse|A 4096-character expression could normalize to 4097 characters and fail a second parse.|Reject oversized canonical forms at parse time. The adjacent 4096-character result round-trips.|
 
+A follow-up independent audit reproduced one additional P1 in both RC.2
+and the first RC.3 build at 4aad21a. On a case-insensitive volume, place
+an MIT package at node_modules/a and a GPL package at
+node_modules/.pnpm/Node_Modules/g. Add an empty node_modules directory
+next to g. The walker treated the mixed-case hoist as an ordinary store
+slot and strict mode returned COMPLETE / PASS with exit 0. The new
+regression failed before the [correction](https://github.com/6to90/licensecheck/commit/3beafb2231faa0a06c15082ab5f84b45f7d18290).
+Nested installations, the store and its hoist now use the same directory
+lookup. On case-sensitive systems an exact match takes precedence.
+An independent macOS retest passed 24 strict CLI cases and 28 focused tests.
+The GPL finding now exits 1 even with the extra directory, which also makes
+the scan partial. Clean MIT controls passed.
+
 [Filesystem fixtures](../../test/audit.test.mjs) and [expression tests](../../test/spdx.test.mjs)
 record the exact inputs. No open P0 or P1 remained in this bounded review.
 Residual risks include concurrent filesystem changes, untrusted declarations,
@@ -48,7 +61,7 @@ unsupported loaders, fabricated evidence and legal interpretation. See
 ## Test record
 
 On macOS 26.5.2 arm64, Node 26.13.0 and npm 11.20.0, the baseline passed
-26 tests. RC.3 passed 30 tests with no failures or skips. The focused SPDX
+26 tests. The corrected RC.3 passed 31 tests with no failures or skips. The focused SPDX
 and policy run measured 100% lines, functions and branches in both modules.
 It includes 500 generated trees with seed 6302 and a finite policy oracle.
 This is empirical coverage. There is no proof of correctness on arbitrary inputs.
@@ -57,6 +70,9 @@ This is empirical coverage. There is no proof of correctness on arbitrary inputs
   [upgrade matrix](https://github.com/6to90/licensecheck/actions/runs/53239519904)
   and [Skill run](https://github.com/6to90/licensecheck/actions/runs/53239772773)
   passed on Ubuntu Node 18/20/22/24/26, Windows Node 24 and macOS Intel Node 24.
+  Both [push](https://github.com/6to90/licensecheck/actions/runs/53318620083)
+  and [pull request](https://github.com/6to90/licensecheck/actions/runs/53318626563)
+  matrices passed after the hoist correction.
   Check the [branch runs](https://github.com/6to90/licensecheck/actions/workflows/ci.yml?query=branch%3Adev%2Flicensecheck-2-rc3)
   for the checked-out revision. The upgrade matrix packs the original RC.2
   source and tests installed version, command, dependency tree and removal.
@@ -65,8 +81,9 @@ This is empirical coverage. There is no proof of correctness on arbitrary inputs
   No fresh upstream classification is claimed. The [15 manager cases](../rc2/managers.tsv)
   matched on npm 11.20.0, pnpm 11.15.1 and Yarn Classic 1.22.22.
   Historical [timings](../rc2/performance.md) describe RC.2 only.
-- The pinned README URL returned RC.3 COMPLETE / PASS on a synthetic
-  project. Offline install, update, rollback, re-update and removal passed
+- The corrected README URL detected the mixed-case hoisted GPL package
+  without the extra directory, returning COMPLETE / VIOLATION and exit 1.
+  Offline install, update, rollback, re-update and removal passed
   using physical paths with spaces. npm ls listed only this CLI. Using a
   symlinked macOS /var prefix in a separate trial produced ELSPROBLEMS
   despite working commands. See [migration](../usage.md#upgrade-from-rc1-or-rc2).
@@ -80,7 +97,12 @@ Use a fresh full checkout of this RC.3 revision with LF line endings, Node
 installation is needed. The ZIP uses the fixed Skill revision because Git
 embeds commit metadata. Use a fresh output directory. Other toolchains can
 produce different archive bytes. Compare against [SHA256SUMS](SHA256SUMS)
-from a trusted revision.
+from a trusted revision. The CLI archive supersedes the earlier local build
+at 4aad21a under the same unpublished RC.3 version. Verify the checksum
+before use and regenerate baseline reports with the corrected binary.
+Installing the replacement tarball over the earlier RC.3 at the same path
+with npm 11.20.0 replaced the scanner byte-for-byte and detected the GPL
+fixture. The version string alone cannot distinguish the two builds.
 
 ```sh
 set -eu

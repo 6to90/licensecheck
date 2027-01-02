@@ -9,7 +9,7 @@ npm의 동명 패키지 `licensecheck`는 다른 프로젝트입니다. 아래 U
 신뢰하는 디렉터리에서 아래 명령 하나로 고정된 버전을 내려받아 검사할 수 있습니다.
 
 ```sh
-npx --yes --ignore-scripts https://codeload.github.com/6to90/licensecheck/tar.gz/a25eb1829379cca51155035616f7a3c1355c0326 /path/to/app
+npx --yes --ignore-scripts https://codeload.github.com/6to90/licensecheck/tar.gz/3beafb2231faa0a06c15082ab5f84b45f7d18290 /path/to/app
 ```
 
 오프라인 검사는 검토한 RC.3 저장소에서 다음 명령을 실행하세요. 검사할 프로젝트에

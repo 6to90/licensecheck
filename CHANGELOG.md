@@ -2,8 +2,8 @@
 
 ## 2.0.0-rc.3 — unreleased
 
-- Detect case variants of the pnpm store on case-insensitive filesystems and
-  conflicting SPDX tags in license filenames containing line breaks.
+- Detect case variants of the pnpm store and its hoisted node_modules on
+  case-insensitive filesystems. Detect conflicting SPDX tags in license filenames containing line breaks.
 - Reject malformed dependency maps, ambiguous package paths, misplaced lock
   links and SPDX expressions exceeding the length limit after normalization.
 - Distinguish missing installations, policy file errors and invalid rules.
