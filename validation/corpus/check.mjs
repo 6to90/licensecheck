@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { copyFileSync, mkdtempSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync } from "node:fs";
+import { copyFileSync, mkdtempSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -31,6 +31,10 @@ try {
   const inventory = npm("ls", "--offline", "--all", "--parseable").trim().split(/\r?\n/).slice(1)
     .map(p => relative(root,p)).sort();
   const report = audit(root);
+  const saved = join(root,"report.json");
+  writeFileSync(saved, JSON.stringify(report));
+  const compare = fileURLToPath(new URL("../../skills/licensecheck-audit/scripts/compare.mjs", import.meta.url));
+  assert.deepEqual(JSON.parse(execFileSync(process.execPath, [compare, saved, saved])), []);
   assert.deepEqual(report.packages.map(p => p.path).sort(), inventory);
   assert.deepEqual(Object.keys(packages).filter(Boolean).sort(), inventory);
   for (const p of report.packages) {

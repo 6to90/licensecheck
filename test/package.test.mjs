@@ -54,6 +54,25 @@ test("offline tarball install, CLI and agent comparison contract", t => {
   assert.equal(compare(...masked).status,2);
   const bad = JSON.parse(readFileSync(before));
   const invalid = join(dir,"invalid");
+  for (const [license,code] of [
+    ["MIT AND GPL-3.0-only",1],
+    ["MIT OR GPL-3.0-only AND MPL-2.0",0],
+    ["(MIT OR GPL-3.0-only) AND GPL-2.0+ WITH Classpath-exception-2.0",1],
+    ["SEE LICENSE IN terms.txt",0],
+  ]) {
+    const file = audit("compound",license,code);
+    assert.deepEqual(JSON.parse(compare(file,file).stdout),[]);
+    const report = JSON.parse(readFileSync(file));
+    const p = report.packages[0];
+    if (code) {
+      p.status = report.policyStatus = "PASS";
+      report.summary.violations = 0;
+    } else {
+      p.reasons.push(p.reasons[0]);
+    }
+    writeFileSync(invalid,JSON.stringify(report));
+    assert.equal(compare(invalid,invalid).status,2,license);
+  }
   const contradictory = JSON.parse(readFileSync(after));
   contradictory.packages[0].status = contradictory.policyStatus = "PASS";
   contradictory.summary.violations = 0;

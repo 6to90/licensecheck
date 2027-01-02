@@ -63,3 +63,20 @@ requiring GPL returned 1. Missing dependencies and conflicting evidence returned
 The offline package test exercises both regressions. These are consistency
 checks. Neither the comparison nor a supplied report authenticates the data
 or establishes that a publisher's license declaration is true.
+
+## Compound result retest
+
+Independent offline retesting of 14bd524 confirmed both fixes above and exposed
+a further P2 in the same comparison check. Start with a real MIT AND GPL-3.0-only
+report, set the package and overall policy status to PASS and zero the violation
+count. The CLI had correctly returned 1. Comparing the altered report with itself
+returned an empty list and exit 0 because MIT alone supplied a matching PASS.
+
+The standalone comparison now matches reasons in order and combines their
+statuses using grouping, AND precedence and OR alternatives before checking the
+reported result. A recorded, matching exception can still override that result.
+The offline package regression failed before the change and passed afterward
+with exit 2 for the altered report. Controls include a nested WITH expression,
+an OR alternative, an unclassified label and surplus reasons. The public corpus
+check also accepted the unchanged 314-instance CLI report, including its violation.
+These checks cannot detect consistent fabrication of the underlying reasons.

@@ -45,7 +45,9 @@ noncanonical escape or number encodings and conflicting duplicate keys.
 It also rejects reports containing the literal `[redacted]` marker, including
 a coincidental occurrence in a name. Masking can make different findings identical.
 An exception must agree with both the package and the recorded policy. Without an
-exception a package status must occur among its leaf decisions.
+exception the package status must match the ordered decisions combined by
+AND (maximum severity) and OR (minimum severity). WITH stays attached to its term.
+The standalone script trusts individual leaf decisions and has no SPDX database.
 The script checks selected fields, totals and settings. A complete schema validator
 and native client end-to-end tests remain outside this check.
 

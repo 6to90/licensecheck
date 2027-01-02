@@ -86,3 +86,11 @@ ran successfully on a fresh MIT fixture. The local client tests repeated the
 known violation in Claude Code and Codex. The isolated Cursor Agent stopped
 at authentication. The [second independent review](clients.md) documents
 the report comparison fixes and optimized-Python archive validation failure.
+
+The [seven jobs at 14bd524](https://github.com/6to90/licensecheck/actions/runs/53162734493)
+passed, including macOS Intel and the Windows command shim. Two earlier runs
+([8c11620 retry](https://github.com/6to90/licensecheck/actions/runs/53147552077/attempts/2)
+and [95ecba7](https://github.com/6to90/licensecheck/actions/runs/53162402355))
+failed when GitHub could not assign an Arm Mac runner. Neither cancelled job
+executed a step. A [subsequent offline retest](clients.md#compound-result-retest)
+identified and corrected an additional comparison issue with compound terms.

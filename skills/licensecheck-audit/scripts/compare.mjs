@@ -3,6 +3,48 @@ import { isDeepStrictEqual } from "node:util";
 
 const text = x => typeof x === "string" && x.length > 0;
 const states = ["PASS","WARNING","VIOLATION"];
+
+// The standalone skill has no SPDX database. Fold the CLI's ordered leaf
+// decisions without inferring any new license or policy classification.
+function reportedOutcome({license, reasons}) {
+  if (license.length > 8192) throw Error();
+  const unknown = /^(UNLICENSED|UNKNOWN|PROPRIETARY|CUSTOM|NONE|NOASSERTION|SEE LICENSE IN [\w.-]+)$/i;
+  const tokens = unknown.test(license) ? ["UNKNOWN"] : license.match(/[()]|[^\s()]+/g) ?? [];
+  if (tokens.length > 256) throw Error();
+  let pos = 0, leaf = 0;
+  function group(op, next, combine) {
+    let score = next();
+    while (tokens[pos] === op) {
+      pos++;
+      score = combine(score, next());
+    }
+    return score;
+  }
+  const or = () => group("OR", and, Math.min);
+  const and = () => group("AND", atom, Math.max);
+  function atom() {
+    let value = tokens[pos++];
+    if (value === "(") {
+      const score = or();
+      if (tokens[pos++] !== ")") throw Error();
+      return score;
+    }
+    if (!value || [")","AND","OR","WITH"].includes(value)) throw Error();
+    if (tokens[pos] === "WITH") {
+      pos++;
+      const exception = tokens[pos++];
+      if (!exception || !/^[\w.-]+$/.test(exception)) throw Error();
+      value += " WITH " + exception;
+    }
+    const reason = reasons[leaf++];
+    if (reason?.value !== value) throw Error();
+    return states.indexOf(reason.status);
+  }
+  const result = or();
+  if (pos !== tokens.length || leaf !== reasons.length) throw Error();
+  return states[result];
+}
+
 function load(file) {
   const stat = lstatSync(file);
   if (!stat.isFile() || stat.size > 64 * 1024 * 1024) throw Error();
@@ -32,15 +74,13 @@ function load(file) {
     if (!Number.isInteger(p.risk) || p.risk < 0 || p.risk > 3 || typeof p.license !== "string") throw Error();
     counts[p.risk]++;
     licenses.add(p.license);
+    const outcome = reportedOutcome(p);
     if (p.exception !== undefined) {
       const e = p.exception;
       if (p.status !== "PASS" || e.name !== p.name || e.license !== p.license ||
           (e.version !== undefined && e.version !== p.version) ||
           !r.policy.exceptions?.some(rule => isDeepStrictEqual(rule,e))) throw Error();
-    } else if (!p.reasons.some(reason => reason.status === p.status)) {
-      // AND and OR both select one of the leaf outcomes.
-      throw Error();
-    }
+    } else if (p.status !== outcome) throw Error();
     entries.set(p.path, p);
     if (p.status === "WARNING") warnings++;
     if (p.status === "VIOLATION") violations++;
