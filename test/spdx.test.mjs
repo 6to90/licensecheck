@@ -105,6 +105,9 @@ test("grammar and policy boundaries reject unsupported syntax without evaluating
   assert.throws(() => parse(nested(128)));
   assert.equal(normalize(parse("MIT".padEnd(4096))),"MIT");
   assert.throws(() => parse("MIT".padEnd(4097)));
+  const compact = "(MIT OR ISC)AND LicenseRef-" + "x".repeat(4068);
+  assert.equal(normalize(parse(normalize(parse(compact)))).length,4096);
+  assert.throws(() => parse(compact + "x"), /normalized SPDX length/);
   for (const bad of ["  ", "MIT AND", "(MIT OR ISC", "MIT OR (GPL-2.0 WITH)", "MIT OR LicenseRef-", "MIT OR DocumentRef-:LicenseRef-X",
     "MIT OR MIT WITH MIT", "MIT WITH LLVM-exception WITH LLVM-exception", "MIT OR Apache-2.0 +",
     "MIT OR GPL-3.0 WITH AdditionRef-local","MIT (OR ISC)","MIT OR ISC) AND BSD-3-Clause","MIT OR MIT\u00a0AND ISC"])

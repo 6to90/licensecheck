@@ -251,3 +251,43 @@ test("an omitted lock name inherits its install path, while aliases require the 
   put("package-lock.json",{lockfileVersion:3,packages});
   assert.equal(audit(0,"--strict").policyStatus,"PASS");
 });
+
+test("a malformed optional override cannot hide a required dependency", t => {
+  const { add, put, audit } = fixture(t);
+  add("x","MIT");
+  put("package.json",{dependencies:{required:"*"},optionalDependencies:{required:null}});
+  const report = audit(2,"--strict");
+  assert.equal(report.scanStatus,"PARTIAL");
+  assert.ok(report.errors.some(e => e.reason === "invalid dependency map"));
+});
+
+test("a lock link placeholder cannot grant terms to an installed package", t => {
+  const { add, put, audit } = fixture(t);
+  add("x",undefined);
+  put("package-lock.json",{lockfileVersion:3,packages:{"node_modules/x":{
+    version:"1",link:true,resolved:"../different",license:"MIT"
+  }}});
+  const report = audit(1,"--strict");
+  assert.equal(report.scanStatus,"PARTIAL");
+  assert.equal(report.packages[0].license,"UNKNOWN");
+});
+
+test("pnpm store spelling follows actual filesystem lookups", t => {
+  const { root, add, audit } = fixture(t);
+  add("x","MIT");
+  add("y","GPL-3.0-only","1","node_modules/.PNPM/y@1/node_modules/y");
+  let visible = true;
+  try { readFileSync(join(root,"node_modules/.pnpm/y@1/node_modules/y/package.json")); }
+  catch (e) { assert.equal(e.code,"ENOENT"); visible = false; }
+  assert.equal(audit(visible ? 1 : 0,"--strict").summary.total,visible ? 2 : 1);
+});
+
+test("evidence filenames and sanitized package paths cannot hide conflicts", t => {
+  const { add, put, audit } = fixture(t);
+  add("x","MIT");
+  const suffix = process.platform === "win32" ? "\u2028" : "\n";
+  put("node_modules/x/LICENSE."+suffix+"note","SPDX-License-Identifier: GPL-3.0-only");
+  assert.ok(audit(2).errors.some(e => e.reason === "conflicting license evidence"));
+  add("y","MIT","1","node_modules/y"+suffix);
+  assert.ok(audit(2).errors.some(e => e.reason === "ambiguous package path"));
+});
