@@ -10,8 +10,10 @@ export { exprRisk, riskOf } from "./lib/spdx.mjs";
 export { licenseOf } from "./lib/evidence.mjs";
 export { inspect, scan } from "./lib/scan.mjs";
 
-const help = `licensecheck [dir] [options]
-Audit installed node_modules. Defaults to the current project.
+const help = `LICENSECHECK ${version}
+Audit an installed node_modules tree offline. Defaults to the current project.
+
+Usage  licensecheck [dir] [options]
   --fail-on=strong|weak|unknown  Fail on strong (default), add weak, or both plus unknown
   --strict                       Treat policy warnings as violations
   --policy FILE                  Read an explicit JSON policy
@@ -23,7 +25,13 @@ Audit installed node_modules. Defaults to the current project.
   --no-color                     Plain output (default)
   -h, --help                     Show usage
   -v, --version                  Show version
-Exit 0 complete pass/warning, 1 known violation, 2 other incomplete scan or error.`;
+Examples
+  licensecheck . --detail
+  licensecheck --strict --ci -- ./app
+  licensecheck --policy licenses.json --markdown ./app
+
+Exit 0 complete pass/warning, 1 known violation, 2 other incomplete scan or error.
+Use --ci for automation. Only COMPLETE covers the supported installed scope.`;
 
 function main(args) {
   let options = { report: args.includes("--report=json") || args.includes("--ci") ? "json" : undefined };
@@ -55,12 +63,15 @@ function main(args) {
     options = values;
     if (values.help || values.version) return console.log(values.help ? help : version);
     if (values.ci && !values.json && !values.markdown) options.report = "json";
-    message = "invalid policy, unreadable policy file or invalid --fail-on";
+    message = "cannot read policy JSON (check file permissions, duplicate keys and the 64 KiB limit)";
     const config = values.policy === undefined ? {} : json(read(values.policy, 65536));
+    message = "invalid policy or threshold (check SPDX rules and --fail-on=strong|weak|unknown)";
     const engine = compile(config, values["fail-on"], values.strict);
-    message = "cannot scan project (check node_modules, permissions and installation layout)";
+    message = "cannot scan project (check the directory and read permissions)";
     report = summarize(inspect(positionals[0] ?? ".", engine), engine.policy);
-  } catch {
+  } catch (error) {
+    if (error.message === "no node_modules")
+      message = "no node_modules found (select an installed project, lockfiles alone are unsupported)";
     report = summarize({ packages: [], scope: { mode: "installed", root: "." }, errors: [{ path: ".", reason: message }] }, null, true);
   }
   process.exitCode = report.summary.violations ? 1 : report.scanStatus === "COMPLETE" ? 0 : 2;

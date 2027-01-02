@@ -1,7 +1,8 @@
 {
   "description": "Audit installed dependency licenses and enforce local policies offline with zero runtime dependencies.",
   "name": "licensecheck",
-  "version": "2.0.0-rc.2",
+  "version": "2.0.0-rc.3",
+  "private": true,
   "type": "module",
   "bin": {
     "licensecheck": "licensecheck.mjs"

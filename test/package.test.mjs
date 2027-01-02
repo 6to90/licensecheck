@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { realpathSync, mkdtempSync, mkdirSync, rmSync, symlinkSync, writeFileSync, readFileSync } from "node:fs";
+import { existsSync, lstatSync, realpathSync, mkdtempSync, mkdirSync, rmSync, symlinkSync, writeFileSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -21,14 +21,24 @@ test("offline tarball install, CLI and agent comparison contract", t => {
   ].sort());
   const install = join(dir,"tools");
   mkdirSync(install);
+  const windows = process.platform === "win32";
+  const shim = join(install,"node_modules/.bin/licensecheck");
+  const cli = windows ? process.execPath : shim;
+  const entry = windows ? [join(install,"node_modules/licensecheck/licensecheck.mjs")] : [];
+  const version = () => execFileSync(cli, [...entry, "-v"], { encoding:"utf8" }).trim();
+  if (process.env.LC_RC2_TARBALL) {
+    npm("install", "--prefix", install, process.env.LC_RC2_TARBALL);
+    assert.equal(version(),"2.0.0-rc.2");
+  }
   npm("install", "--prefix", install, join(dir,pack.filename));
   const tree = JSON.parse(npm("ls", "--prefix", install, "--all", "--json"));
   assert.deepEqual(Object.keys(tree.dependencies), ["licensecheck"]);
   assert.deepEqual(tree.dependencies.licensecheck.dependencies ?? {}, {});
-  const windows = process.platform === "win32";
-  const cli = windows ? process.execPath : join(install,"node_modules/.bin/licensecheck");
-  const entry = windows ? [join(install,"node_modules/licensecheck/licensecheck.mjs")] : [];
-  assert.equal(execFileSync(cli, [...entry, "-v"], { encoding:"utf8" }).trim(), pkg.version);
+  assert.equal(version(), pkg.version);
+  assert.ok(execFileSync(cli,[...entry,"--help"],{encoding:"utf8"}).includes("LICENSECHECK " + pkg.version));
+  const missing = spawnSync(cli,[...entry,"--ci","--",dir],{encoding:"utf8"});
+  assert.equal(missing.status,2);
+  assert.match(JSON.parse(missing.stdout).errors[0].reason,/no node_modules/);
   const root = join(dir,"app");
   const dep = join(root,"node_modules","a");
   mkdirSync(dep, { recursive:true });
@@ -107,6 +117,10 @@ test("offline tarball install, CLI and agent comparison contract", t => {
   bad.summary.total = 0;
   writeFileSync(before, JSON.stringify(bad));
   assert.equal(compare(before,after).status,2);
+  npm("uninstall","--prefix",install,"licensecheck");
+  for (const path of [join(install,"node_modules/licensecheck"),shim,shim+".cmd",shim+".ps1"])
+    assert.equal(lstatSync(path,{throwIfNoEntry:false}),undefined,path);
+  assert.ok(existsSync(join(dep,"package.json")));
 });
 
 test("project skill installation is explicit, self-contained and never replaces existing files", t => {
