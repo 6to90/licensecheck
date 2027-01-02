@@ -291,3 +291,21 @@ test("evidence filenames and sanitized package paths cannot hide conflicts", t =
   add("y","MIT","1","node_modules/y"+suffix);
   assert.ok(audit(2).errors.some(e => e.reason === "ambiguous package path"));
 });
+
+test("the pnpm hoisted directory follows filesystem case rules even beside a nested slot", t => {
+  const { root, add, audit } = fixture(t);
+  add("a","MIT");
+  const store = "node_modules/.pnpm/";
+  add("g","GPL-3.0-only","1",store + "Node_Modules/g");
+  mkdirSync(join(root,store,"Node_Modules/node_modules"));
+  let visible = true;
+  try { readFileSync(join(root,store,"node_modules/g/package.json")); }
+  catch (e) { assert.equal(e.code,"ENOENT"); visible = false; }
+  if (!visible) {
+    assert.equal(audit(0,"--strict").summary.total,1);
+    add("g","GPL-3.0-only","1",store + "node_modules/g");
+  }
+  const report = audit(1,"--strict");
+  assert.equal(report.packages.find(p => p.name === "g")?.status,"VIOLATION");
+  assert.equal(report.scanStatus,visible ? "PARTIAL" : "COMPLETE");
+});
