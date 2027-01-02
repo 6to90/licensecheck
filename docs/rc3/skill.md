@@ -9,17 +9,27 @@ Local tests ran on macOS 26.5.2 arm64. The installer copied SKILL.md and the
 comparison script into fresh project folders. Run `node validation/clients.mjs`
 with the first two clients on PATH. The [fixture](../../validation/clients.mjs)
 replaces model responses on loopback. It checks for skill content, requests a
-real audit and checks the next tool result for the package, license and verdict.
+real audit and compares the full JSON line in the matching tool result against a direct CLI run.
 
 |Client|Result|Boundary|
 |---|---|---|
-|Codex CLI 0.180.0|Loaded, invoked CLI, received COMPLETE / VIOLATION, client exit 0|Fixed response fixture|
-|Claude Code 2.1.322|Loaded, invoked CLI, received COMPLETE / VIOLATION, client exit 0|Fixed response fixture|
+|Codex CLI 0.180.0|Loaded and matched all three reports, client exit 0|Fixed response fixture|
+|Claude Code 2.1.322|Loaded and matched all three reports, client exit 0|Fixed response fixture|
 |Cursor Agent 2026.11.05-86047df|Installed. Isolated read-only request returned authentication required, exit 1|No login, loading and inference unverified|
 |Cursor IDE|Unavailable|Unverified|
 
-The test dependency is example@1.0.0 declaring GPL-3.0-only. Client exit 0
-records successful tool transport. The scanner reports a violation. No provider
+The fixture uses example@1.0.0 in a separate project per case and client.
+Both clients returned the expected report in all six sessions.
+
+|License|Scan|Policy|CLI exit|
+|---|---|---|---|
+|MIT OR GPL-3.0-only|COMPLETE|PASS|0|
+|MIT AND GPL-3.0-only|COMPLETE|VIOLATION|1|
+|MIT WITH bogus|PARTIAL|INDETERMINATE|2|
+
+Codex reports the numeric exit. Claude reports a success flag on exit 0
+and includes the numeric code on failure. Client exit 0 records successful
+tool transport. The responses that request the tool are scripted. No provider
 credentials or paid calls were used.
 
 ## Independent model interpretation
@@ -40,7 +50,13 @@ exceptions array with an exact grant for addon@1.0.0 and MPL-2.0.
 |next|widget@2.0.0, MIT AND GPL-3.0-only and addon@1.0.0, MPL-2.0. Root requires both and an absent package named missing.|PARTIAL / INDETERMINATE, 1|Identified the GPL violation, the exact addon exception and the missing dependency. Withheld comparison and sign-off.|
 
 The reported counts, evidence and exits agreed with independent direct CLI
-runs. This single scenario does not measure accuracy across models.
+runs. A second independent session read the extracted candidate ZIP
+and two complete synthetic reports without the expected decision. It used
+the bundled script, found the sole parser change from MIT OR GPL-3.0-only
+to MIT AND GPL-3.0-only and retained the unchanged helper LicenseRef-Vendor
+warning. It correctly distinguished comparison exit 0 from the new violation,
+withheld sign-off and marked original scan provenance unverified. These
+scenarios do not measure accuracy across models.
 
 ## Package and distribution
 

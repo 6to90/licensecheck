@@ -1,6 +1,6 @@
 // Local protocol fixtures exercise installed clients without sending prompts to a hosted model.
 import assert from "node:assert/strict";
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import { copyFileSync, cpSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
@@ -32,13 +32,14 @@ function events(client, model, command) {
   ];
 }
 
-async function exercise(client) {
+async function exercise(client, license, exit, scan, policy) {
   const root = mkdtempSync(join(realpathSync(tmpdir()),"lc-client-"));
   const home = join(root,"home");
   const cli = join(root,"tool/licensecheck.mjs");
   const app = join(root,"app");
   const command = "node " + cli + " --report=json -- " + app;
   let invoked = false, received = false;
+  let expected;
   const server = createServer(async (req,res) => {
     if (req.method !== "POST" || !/^\/v1\/(messages|responses)(\?|$)/.test(req.url)) return res.writeHead(404).end();
     const chunks = [];
@@ -48,9 +49,14 @@ async function exercise(client) {
     const hasSkill = JSON.stringify(input).includes("## Collect evidence");
     const call = hasSkill && !invoked;
     if (invoked) {
-      const output = JSON.stringify(input.filter(item => item.type === "function_call_output" ||
-        item.content?.some?.(part => part.type === "tool_result")));
-      received = ["scanStatus","COMPLETE","policyStatus","VIOLATION","GPL-3.0-only","example"].every(s => output.includes(s));
+      const result = client === "codex"
+        ? input.find(item => item.type === "function_call_output" && item.call_id === "call_audit")
+        : input.flatMap(item => item.content).find(part => part?.type === "tool_result" && part.tool_use_id === "toolu_audit");
+      const lines = (result?.output ?? result?.content ?? "").split(/\r?\n/);
+      const status = client === "codex"
+        ? lines.includes("Process exited with code " + exit)
+        : result?.is_error === (exit !== 0) && (!exit || lines.includes("Exit code " + exit));
+      received = status && lines.includes(expected);
     }
     invoked ||= call;
     res.writeHead(200,{"Content-Type":"text/event-stream"});
@@ -61,9 +67,14 @@ async function exercise(client) {
     assert.match(root,/^[A-Za-z0-9_./-]+$/);
     mkdirSync(home);
     mkdirSync(join(app,"node_modules/example"),{recursive:true});
-    writeFileSync(join(app,"node_modules/example/package.json"),JSON.stringify({name:"example",version:"1.0.0",license:"GPL-3.0-only"}));
+    writeFileSync(join(app,"node_modules/example/package.json"),JSON.stringify({name:"example",version:"1.0.0",license}));
     cpSync("lib",join(root,"tool/lib"),{recursive:true});
     for (const name of ["package.json","licensecheck.mjs"]) copyFileSync(name,join(root,"tool",name));
+    const direct = spawnSync(process.execPath,[cli,"--report=json","--",app],{encoding:"utf8",timeout:10000});
+    assert.equal(direct.status,exit);
+    expected = direct.stdout.trimEnd();
+    const report = JSON.parse(expected);
+    assert.deepEqual([report.scanStatus, report.policyStatus, report.summary.total],[scan,policy,1]);
     execFileSync(process.execPath,["tools/install-skill.mjs",client,root]);
     server.listen(0,"127.0.0.1");
     await once(server,"listening");
@@ -78,11 +89,15 @@ async function exercise(client) {
         "-c",'model_providers.fixture={name="fixture",wire_api="responses",base_url="'+url+'/v1"}',"-m","gpt-5.4","--json","$licensecheck-audit"+prompt];
     const child = spawn(client,args,{cwd:root,env,stdio:"ignore",timeout:45000});
     const [code] = await once(child,"close");
-    console.log({client,code,skillLoaded:invoked,violationReceived:received});
+    console.log({client,code,license,exit,scan,policy,skillLoaded:invoked,reportMatched:received});
     assert.ok(code === 0 && invoked && received);
   } finally {
     server.close();
     rmSync(root,{recursive:true,force:true});
   }
 }
-for (const client of ["codex","claude"]) await exercise(client);
+for (const client of ["codex","claude"]) {
+  await exercise(client,"MIT OR GPL-3.0-only",0,"COMPLETE","PASS");
+  await exercise(client,"MIT AND GPL-3.0-only",1,"COMPLETE","VIOLATION");
+  await exercise(client,"MIT WITH bogus",2,"PARTIAL","INDETERMINATE");
+}
