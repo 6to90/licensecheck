@@ -21,7 +21,7 @@ node tools/install-skill.mjs cursor /path/to/app
 
 Start a new session in the target project. Invoke `$licensecheck-audit` in
 Codex or `/licensecheck-audit` in Claude Code. Pick a single location per
-host to avoid duplicate discovery. See [client tests](rc2/clients.md).
+host to avoid duplicate discovery. See [RC.3 client tests](rc3/skill.md) and the [listing draft](rc3/agensi.md).
 
 |Client|Project parent directory|Documentation|
 |---|---|---|
@@ -57,8 +57,8 @@ Generate a fresh archive from a reviewed commit in a clean checkout.
 
 ```sh
 mkdir -p dist
-git archive --format=zip -o dist/licensecheck-audit-rc.2.zip HEAD LICENSE skills/licensecheck-audit
-python3 validation/agensi.py dist/licensecheck-audit-rc.2.zip
+git archive --format=zip -o dist/licensecheck-audit-rc.3.zip HEAD LICENSE skills/licensecheck-audit
+python3 validation/agensi.py dist/licensecheck-audit-rc.3.zip
 ```
 
 [Packaging rules](https://www.agensi.io/docs/packaging) accept a ZIP with a named
