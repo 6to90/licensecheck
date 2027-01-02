@@ -57,7 +57,7 @@ Generate a fresh archive from a reviewed commit in a clean checkout.
 
 ```sh
 mkdir -p dist
-git archive --format=zip -o dist/licensecheck-audit-rc.3.zip HEAD LICENSE skills/licensecheck-audit
+TZ=UTC git archive --format=zip -o dist/licensecheck-audit-rc.3.zip d248f49ffe4fb9bc14d8885e3369a697a3ab4a95 LICENSE skills/licensecheck-audit
 python3 validation/agensi.py dist/licensecheck-audit-rc.3.zip
 ```
 

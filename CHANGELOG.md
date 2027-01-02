@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.0.0-rc.3 — unreleased
+
+- Detect case variants of the pnpm store on case-insensitive filesystems and
+  conflicting SPDX tags in license filenames containing line breaks.
+- Reject malformed dependency maps, ambiguous package paths, misplaced lock
+  links and SPDX expressions exceeding the length limit after normalization.
+- Distinguish missing installations, policy file errors and invalid rules.
+  Added usage examples, upgrade and uninstall checks and clearer Skill guidance.
+- Keep the local command and schema 1. The unscoped registry name belongs to
+  another project. This candidate disables registry publishing.
+  See [migration](docs/usage.md#upgrade-from-rc1-or-rc2) and [verification](docs/rc3/README.md).
+
 ## 2.0.0-rc.2 — unreleased
 
 - Fixed nested discovery on case-insensitive volumes and rejected lock evidence

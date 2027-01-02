@@ -103,3 +103,34 @@ out-of-root links now fail closed. Older permissive prefix matches can become
 unknown or invalid. Prefer the full report over screen scraping or the array.
 The legacy scan() export still returns only packages. Use inspect() to retain
 errors and scope. Imports are internal interfaces and can throw on setup failure.
+
+## Upgrade from RC.1 or RC.2
+
+Use the directory dedicated to this CLI. Check that your existing package came
+from 6to90/licensecheck. Keep its original tarball for rollback. The unscoped
+registry package belongs to another project. Avoid bare registry installs and
+updates. Install the [verified local archive](rc3/README.md) over the old version.
+
+```sh
+npm install --offline --ignore-scripts --no-audit --no-fund /path/to/licensecheck-2.0.0-rc.3.tgz
+./node_modules/.bin/licensecheck --version
+./node_modules/.bin/licensecheck --ci --strict -- /path/to/app
+```
+
+Use `./node_modules/.bin/licensecheck.cmd` on Windows. To roll back, repeat
+the installation with the prior verified tarball. To remove the tool from
+this dedicated directory, run `npm uninstall --offline --ignore-scripts --no-audit --no-fund licensecheck`.
+
+Schema 1, CLI flags, exit codes and policy syntax are unchanged. The
+human header now uses LICENSECHECK. New diagnostics can block a previously
+passing scan. Review invalid root dependency specifications, unexpected
+link entries at physical package paths, sanitized paths, evidence conflicts
+and overlong normalized expressions. Recreate both comparison reports using
+the same CLI and policy. Back up custom skill edits before installing into
+a fresh project directory. The installer refuses to overwrite an existing skill.
+
+On macOS, prefer a physical directory (`cd -P`, `pwd -P`) and a physical
+tarball path. In our npm 11.20.0 trial, using the /var alias with --prefix
+led to inconsistent lock paths and an invalid entry in npm ls. Run
+`npm ls --all --offline` after installation. Investigate any invalid entry
+before relying on the installation.
